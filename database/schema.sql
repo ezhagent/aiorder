@@ -11,6 +11,16 @@
 
 SET NAMES utf8mb4;
 
+DROP TABLE IF EXISTS user_preference;
+DROP TABLE IF EXISTS agent_trace;
+DROP TABLE IF EXISTS agent_context_product;
+DROP TABLE IF EXISTS agent_message;
+DROP TABLE IF EXISTS agent_session;
+DROP TABLE IF EXISTS agent_fewshot_example;
+DROP TABLE IF EXISTS agent_recovery_skill;
+DROP TABLE IF EXISTS agent_model_slot;
+DROP TABLE IF EXISTS agent_prompt_template;
+DROP TABLE IF EXISTS agent_model_provider;
 DROP TABLE IF EXISTS review;
 DROP TABLE IF EXISTS order_item;
 DROP TABLE IF EXISTS orders;
@@ -161,3 +171,194 @@ CREATE TABLE review (
     UNIQUE KEY uk_order_product (order_id, product_id),
     KEY idx_product (product_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'product reviews';
+
+-- =====================================================
+-- AI Agent module (see docs/agent/*.md)
+-- =====================================================
+
+-- ---------------------------------------------------
+-- agent_model_provider: OpenAI-compatible API endpoints
+-- ---------------------------------------------------
+CREATE TABLE agent_model_provider (
+    id                 BIGINT       NOT NULL AUTO_INCREMENT,
+    provider_name      VARCHAR(100) NOT NULL,
+    base_url           VARCHAR(300) NOT NULL COMMENT 'e.g. https://api.example.com/v1',
+    api_key_ciphertext VARCHAR(1000) DEFAULT NULL COMMENT 'AES-GCM encrypted, never plaintext',
+    protocol           VARCHAR(30)  NOT NULL DEFAULT 'CHAT_COMPLETIONS',
+    timeout_ms         INT          NOT NULL DEFAULT 60000,
+    enabled            TINYINT      NOT NULL DEFAULT 1,
+    create_time        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent model providers';
+
+-- ---------------------------------------------------
+-- agent_prompt_template: system prompts per model slot
+-- ---------------------------------------------------
+CREATE TABLE agent_prompt_template (
+    id                 BIGINT      NOT NULL AUTO_INCREMENT,
+    name               VARCHAR(100) NOT NULL,
+    slot               VARCHAR(30) NOT NULL COMMENT 'ORCHESTRATOR / SAFETY_GUARDIAN / RECOVERY_MANAGER',
+    language           VARCHAR(10) NOT NULL DEFAULT 'en',
+    system_prompt      TEXT        NOT NULL,
+    output_schema_json TEXT,
+    version            INT         NOT NULL DEFAULT 1,
+    enabled            TINYINT     NOT NULL DEFAULT 1,
+    create_time        DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time        DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_slot (slot)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent prompt templates';
+
+-- ---------------------------------------------------
+-- agent_model_slot: the three logical roles
+-- (few-shot examples attach to the prompt template, so no fewshot_set_id)
+-- ---------------------------------------------------
+CREATE TABLE agent_model_slot (
+    id                         BIGINT        NOT NULL AUTO_INCREMENT,
+    slot                       VARCHAR(30)   NOT NULL COMMENT 'ORCHESTRATOR / SAFETY_GUARDIAN / RECOVERY_MANAGER',
+    provider_id                BIGINT        DEFAULT NULL,
+    model_name                 VARCHAR(100)  DEFAULT NULL,
+    prompt_template_id         BIGINT        DEFAULT NULL,
+    temperature                DECIMAL(3, 2) NOT NULL DEFAULT 0.20,
+    max_tokens                 INT           NOT NULL DEFAULT 2000,
+    supports_tools             TINYINT       NOT NULL DEFAULT 1,
+    supports_structured_output TINYINT       NOT NULL DEFAULT 1,
+    enabled                    TINYINT       NOT NULL DEFAULT 0,
+    create_time                DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time                DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_slot (slot)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent model slots';
+
+-- ---------------------------------------------------
+-- agent_fewshot_example
+-- ---------------------------------------------------
+CREATE TABLE agent_fewshot_example (
+    id                       BIGINT       NOT NULL AUTO_INCREMENT,
+    prompt_template_id       BIGINT       NOT NULL,
+    scenario                 VARCHAR(200) NOT NULL,
+    user_input               TEXT         NOT NULL,
+    context_json             TEXT,
+    expected_tool_calls_json TEXT,
+    expected_output_json     TEXT,
+    tags                     VARCHAR(300) DEFAULT NULL COMMENT 'comma-separated, drives selection',
+    priority                 INT          NOT NULL DEFAULT 0,
+    enabled                  TINYINT      NOT NULL DEFAULT 1,
+    create_time              DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time              DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_template (prompt_template_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent few-shot examples';
+
+-- ---------------------------------------------------
+-- agent_recovery_skill: deterministic recovery catalog
+-- ---------------------------------------------------
+CREATE TABLE agent_recovery_skill (
+    id                 BIGINT       NOT NULL AUTO_INCREMENT,
+    skill_name         VARCHAR(100) NOT NULL,
+    trigger_error_type VARCHAR(50)  NOT NULL,
+    description        VARCHAR(500) DEFAULT NULL,
+    config_json        TEXT,
+    priority           INT          NOT NULL DEFAULT 0,
+    enabled            TINYINT      NOT NULL DEFAULT 1,
+    create_time        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_skill (skill_name),
+    KEY idx_error_type (trigger_error_type)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent recovery skills';
+
+-- ---------------------------------------------------
+-- agent_session: one shopping conversation
+-- ---------------------------------------------------
+CREATE TABLE agent_session (
+    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id           BIGINT       NOT NULL,
+    title             VARCHAR(200) DEFAULT NULL,
+    response_language VARCHAR(10)  DEFAULT NULL,
+    summary           TEXT,
+    state_json        TEXT COMMENT 'context pack, see conversation-context-design.md',
+    create_time       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_user (user_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent sessions';
+
+-- ---------------------------------------------------
+-- agent_message
+-- ---------------------------------------------------
+CREATE TABLE agent_message (
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    session_id  BIGINT      NOT NULL,
+    role        VARCHAR(20) NOT NULL COMMENT 'user / assistant / system',
+    content     TEXT        NOT NULL,
+    ui_json     TEXT COMMENT 'assistant UI plan (component list with product ids)',
+    language    VARCHAR(10) DEFAULT NULL,
+    model_slot  VARCHAR(30) DEFAULT NULL,
+    model_name  VARCHAR(100) DEFAULT NULL,
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_session (session_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent conversation messages';
+
+-- ---------------------------------------------------
+-- agent_context_product: products added to the conversation
+-- ---------------------------------------------------
+CREATE TABLE agent_context_product (
+    id          BIGINT      NOT NULL AUTO_INCREMENT,
+    session_id  BIGINT      NOT NULL,
+    product_id  BIGINT      NOT NULL,
+    source_page VARCHAR(30) DEFAULT NULL COMMENT 'PRODUCT_DETAIL / PRODUCT_CARD / CART / ORDER / FAVORITES',
+    pinned      TINYINT     NOT NULL DEFAULT 0,
+    create_time DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_session_product (session_id, product_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent context products';
+
+-- ---------------------------------------------------
+-- agent_trace: one row per runtime step, for the admin trace page
+-- ---------------------------------------------------
+CREATE TABLE agent_trace (
+    id                    BIGINT      NOT NULL AUTO_INCREMENT,
+    session_id            BIGINT      NOT NULL,
+    run_id                VARCHAR(40) NOT NULL,
+    step_index            INT         NOT NULL,
+    model_slot            VARCHAR(30) DEFAULT NULL,
+    model_name            VARCHAR(100) DEFAULT NULL,
+    tool_name             VARCHAR(100) DEFAULT NULL,
+    arguments_json        TEXT,
+    safety_decision       VARCHAR(30) DEFAULT NULL,
+    execution_result_json TEXT,
+    error_type            VARCHAR(50) DEFAULT NULL,
+    recovery_skill        VARCHAR(100) DEFAULT NULL,
+    retry_count           INT         NOT NULL DEFAULT 0,
+    fallback_used         TINYINT     NOT NULL DEFAULT 0,
+    latency_ms            INT         DEFAULT NULL,
+    success               TINYINT     NOT NULL DEFAULT 1,
+    create_time           DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_run (run_id),
+    KEY idx_session (session_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent execution traces';
+
+-- ---------------------------------------------------
+-- user_preference: long-term preference memory (projection wired in P2)
+-- ---------------------------------------------------
+CREATE TABLE user_preference (
+    id              BIGINT        NOT NULL AUTO_INCREMENT,
+    user_id         BIGINT        NOT NULL,
+    preference_type VARCHAR(20)   NOT NULL COMMENT 'PREFERS / AVOIDS',
+    target_type     VARCHAR(30)   NOT NULL COMMENT 'ATTRIBUTE / CATEGORY / BRAND / PRICE_BAND',
+    target_key      VARCHAR(100)  NOT NULL,
+    weight          DECIMAL(4, 3) NOT NULL DEFAULT 0.100,
+    confidence      DECIMAL(4, 3) NOT NULL DEFAULT 0.100,
+    source          VARCHAR(20)   NOT NULL DEFAULT 'IMPLICIT' COMMENT 'EXPLICIT / IMPLICIT',
+    context_json    TEXT,
+    last_seen_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    decay_rate      DECIMAL(5, 4) NOT NULL DEFAULT 0.0200,
+    create_time     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_user_pref (user_id, preference_type, target_type, target_key)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'long-term user preferences';
