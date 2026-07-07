@@ -11,6 +11,9 @@
 ## Environment
 - Small VM: 1 CPU, ~2 GB RAM, ~1 GB free disk (root partition is 5.9 GB total).
   Keep dependencies lean; avoid memory-hungry build daemons and large dependency trees.
+- Owner note (2026-07-07): start processes ONE AT A TIME and never run builds/tests
+  in parallel — launching several at once has frozen the VM. Wait for each service
+  to be up before starting the next.
 - Debian 12, installed toolchain:
   - OpenJDK 17 (headless) — `java` / `javac`
   - Apache Maven 3.8.7 — `mvn`
