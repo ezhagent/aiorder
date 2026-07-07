@@ -6,12 +6,12 @@ import lombok.Data;
 @Data
 public class UpdateProfileDTO {
 
-    @Size(max = 50, message = "length must be at most 50 characters")
+    @Size(max = 50, message = "{v.maxlength}")
     private String nickname;
 
-    @Size(max = 20, message = "length must be at most 20 characters")
+    @Size(max = 20, message = "{v.maxlength}")
     private String phone;
 
-    @Size(max = 255, message = "length must be at most 255 characters")
+    @Size(max = 255, message = "{v.maxlength}")
     private String avatar;
 }

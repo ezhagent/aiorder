@@ -25,6 +25,15 @@ product reviews, plus a full administrator console with role-based access contro
 - User management (enable / disable accounts)
 - Review management (list / delete)
 
+**Internationalization**
+- The whole UI is available in **English, 日本語 and 中文** — switch languages with
+  the 🌐 selector in the top-right corner (mall header, admin header and the
+  login/register pages); the choice is remembered in the browser
+- Element Plus built-in texts (pagination, dialogs) switch together with the UI
+- Backend business/validation error messages are localized too: the frontend
+  sends `Accept-Language` and Spring resolves messages from
+  `i18n/messages*.properties`
+
 **Business rules enforced on the backend**
 - Order creation is transactional: stock is deducted atomically
   (`UPDATE ... WHERE stock >= n`), prices come from the database, and the whole
@@ -41,7 +50,7 @@ product reviews, plus a full administrator console with role-based access contro
 |----------|------------|
 | Backend  | Java 17, Spring Boot 3.3, Maven, MyBatis-Plus 3.5, Sa-Token 1.39, BCrypt (spring-security-crypto), Jakarta Validation, springdoc-openapi |
 | Database | MySQL 8.x (MariaDB 10.x compatible) |
-| Frontend | Vue 3, Vite 5, Vue Router 4, Pinia 2, Axios, Element Plus 2.8, ECharts 5 |
+| Frontend | Vue 3, Vite 5, Vue Router 4, Pinia 2, Axios, Element Plus 2.8, ECharts 5, vue-i18n 9 |
 
 ## Directory structure
 

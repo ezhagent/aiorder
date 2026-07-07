@@ -25,7 +25,7 @@ public class UserServiceImpl implements UserService {
     public UserVO getProfile(Long userId) {
         User user = userMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException("user not found");
+            throw new BusinessException("error.user.notfound");
         }
         return UserVO.from(user);
     }
@@ -34,7 +34,7 @@ public class UserServiceImpl implements UserService {
     public UserVO updateProfile(Long userId, UpdateProfileDTO dto) {
         User user = userMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException("user not found");
+            throw new BusinessException("error.user.notfound");
         }
         if (StringUtils.hasText(dto.getNickname())) {
             user.setNickname(dto.getNickname());
@@ -60,10 +60,10 @@ public class UserServiceImpl implements UserService {
     public void updateStatus(Long userId, int status) {
         User user = userMapper.selectById(userId);
         if (user == null) {
-            throw new BusinessException("user not found");
+            throw new BusinessException("error.user.notfound");
         }
         if (user.getRole() == UserRole.ADMIN) {
-            throw new BusinessException("administrator accounts cannot be disabled");
+            throw new BusinessException("error.admin.nodisable");
         }
         user.setStatus(status == 1 ? UserStatus.ENABLED : UserStatus.DISABLED);
         userMapper.updateById(user);

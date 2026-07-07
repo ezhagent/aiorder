@@ -1,59 +1,59 @@
 <template>
   <el-card>
     <div class="table-head">
-      <h3>Product management</h3>
-      <el-button type="primary" :icon="Plus" @click="openDialog()">Add product</el-button>
+      <h3>{{ $t('admin.products.title') }}</h3>
+      <el-button type="primary" :icon="Plus" @click="openDialog()">{{ $t('admin.products.add') }}</el-button>
     </div>
 
     <el-form inline class="search-form">
-      <el-form-item label="Keyword">
-        <el-input v-model="query.keyword" placeholder="Product name" clearable @keyup.enter="reload" />
+      <el-form-item :label="$t('common.keyword')">
+        <el-input v-model="query.keyword" :placeholder="$t('admin.products.searchPlaceholder')" clearable @keyup.enter="reload" />
       </el-form-item>
-      <el-form-item label="Category">
-        <el-select v-model="query.categoryId" clearable placeholder="All" style="width: 180px">
+      <el-form-item :label="$t('common.category')">
+        <el-select v-model="query.categoryId" clearable :placeholder="$t('common.all')" style="width: 180px">
           <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
         </el-select>
       </el-form-item>
-      <el-form-item label="Status">
-        <el-select v-model="query.status" clearable placeholder="All" style="width: 140px">
-          <el-option label="On sale" :value="1" />
-          <el-option label="Off shelf" :value="0" />
+      <el-form-item :label="$t('common.status')">
+        <el-select v-model="query.status" clearable :placeholder="$t('common.all')" style="width: 140px">
+          <el-option :label="$t('admin.products.onSale')" :value="1" />
+          <el-option :label="$t('admin.products.offShelf')" :value="0" />
         </el-select>
       </el-form-item>
-      <el-button type="primary" :icon="Search" @click="reload">Search</el-button>
+      <el-button type="primary" :icon="Search" @click="reload">{{ $t('common.search') }}</el-button>
     </el-form>
 
     <el-table :data="products" v-loading="loading">
       <el-table-column prop="id" label="ID" width="60" />
-      <el-table-column label="Image" width="80">
+      <el-table-column :label="$t('admin.products.image')" width="80">
         <template #default="{ row }">
           <el-image :src="row.image" class="thumb" fit="cover" preview-teleported
                     :preview-src-list="row.image ? [row.image] : []" />
         </template>
       </el-table-column>
-      <el-table-column prop="name" label="Name" min-width="190" />
-      <el-table-column label="Category" width="170">
+      <el-table-column prop="name" :label="$t('common.name')" min-width="190" />
+      <el-table-column :label="$t('common.category')" width="170">
         <template #default="{ row }">{{ categoryName(row.categoryId) }}</template>
       </el-table-column>
-      <el-table-column label="Price" width="110">
+      <el-table-column :label="$t('common.price')" width="110">
         <template #default="{ row }">{{ formatPrice(row.price) }}</template>
       </el-table-column>
-      <el-table-column prop="stock" label="Stock" width="80" />
-      <el-table-column prop="sales" label="Sales" width="80" />
-      <el-table-column label="Status" width="110">
+      <el-table-column prop="stock" :label="$t('admin.products.stock')" width="80" />
+      <el-table-column prop="sales" :label="$t('admin.products.sales')" width="80" />
+      <el-table-column :label="$t('common.status')" width="110">
         <template #default="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'info'">
-            {{ row.status === 1 ? 'On sale' : 'Off shelf' }}
+            {{ row.status === 1 ? $t('admin.products.onSale') : $t('admin.products.offShelf') }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Actions" width="220" fixed="right">
+      <el-table-column :label="$t('common.actions')" width="220" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">Edit</el-button>
+          <el-button link type="primary" @click="openDialog(row)">{{ $t('common.edit') }}</el-button>
           <el-button link :type="row.status === 1 ? 'warning' : 'success'" @click="onToggleStatus(row)">
-            {{ row.status === 1 ? 'Unpublish' : 'Publish' }}
+            {{ row.status === 1 ? $t('admin.products.unpublish') : $t('admin.products.publish') }}
           </el-button>
-          <el-button link type="danger" @click="onDelete(row)">Delete</el-button>
+          <el-button link type="danger" @click="onDelete(row)">{{ $t('common.delete') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -69,52 +69,53 @@
       />
     </div>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? 'Edit product' : 'Add product'" width="620px" top="6vh">
+    <el-dialog v-model="dialogVisible" :title="editing ? $t('admin.products.editTitle') : $t('admin.products.add')" width="620px" top="6vh">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-        <el-form-item label="Name" prop="name">
+        <el-form-item :label="$t('common.name')" prop="name">
           <el-input v-model="form.name" maxlength="100" />
         </el-form-item>
-        <el-form-item label="Subtitle">
+        <el-form-item :label="$t('admin.products.subtitle')">
           <el-input v-model="form.subtitle" maxlength="200" />
         </el-form-item>
-        <el-form-item label="Category" prop="categoryId">
-          <el-select v-model="form.categoryId" placeholder="Choose a category" style="width: 100%">
+        <el-form-item :label="$t('common.category')" prop="categoryId">
+          <el-select v-model="form.categoryId" :placeholder="$t('admin.products.chooseCategory')" style="width: 100%">
             <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" />
           </el-select>
         </el-form-item>
-        <el-form-item label="Price" prop="price">
+        <el-form-item :label="$t('common.price')" prop="price">
           <el-input-number v-model="form.price" :min="0.01" :precision="2" :step="1" style="width: 200px" />
         </el-form-item>
-        <el-form-item label="Stock" prop="stock">
+        <el-form-item :label="$t('admin.products.stock')" prop="stock">
           <el-input-number v-model="form.stock" :min="0" style="width: 200px" />
         </el-form-item>
-        <el-form-item label="Image">
+        <el-form-item :label="$t('admin.products.image')">
           <el-upload
             :show-file-list="false"
             :http-request="doUpload"
             accept=".jpg,.jpeg,.png,.gif,.webp,.svg"
           >
             <img v-if="form.image" :src="form.image" class="upload-preview" />
-            <el-button v-else :icon="Plus">Upload image</el-button>
+            <el-button v-else :icon="Plus">{{ $t('admin.products.uploadImage') }}</el-button>
           </el-upload>
         </el-form-item>
-        <el-form-item label="Description">
+        <el-form-item :label="$t('admin.products.description')">
           <el-input v-model="form.description" type="textarea" :rows="4" />
         </el-form-item>
-        <el-form-item label="Published">
+        <el-form-item :label="$t('admin.products.publishedSwitch')">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">Cancel</el-button>
-        <el-button type="primary" :loading="saving" @click="save">Save</el-button>
+        <el-button @click="dialogVisible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
   </el-card>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import axios from 'axios'
@@ -125,6 +126,7 @@ import {
 import { useAuthStore } from '../../stores/auth'
 import { formatPrice } from '../../utils/format'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const products = ref([])
 const categories = ref([])
@@ -142,12 +144,12 @@ const emptyForm = () => ({
 })
 const form = ref(emptyForm())
 
-const rules = {
-  name: [{ required: true, message: 'Please enter the product name', trigger: 'blur' }],
-  categoryId: [{ required: true, message: 'Please choose a category', trigger: 'change' }],
-  price: [{ required: true, message: 'Please enter the price', trigger: 'blur' }],
-  stock: [{ required: true, message: 'Please enter the stock', trigger: 'blur' }]
-}
+const rules = computed(() => ({
+  name: [{ required: true, message: t('admin.products.nameRequired'), trigger: 'blur' }],
+  categoryId: [{ required: true, message: t('admin.products.categoryRequired'), trigger: 'change' }],
+  price: [{ required: true, message: t('admin.products.priceRequired'), trigger: 'blur' }],
+  stock: [{ required: true, message: t('admin.products.stockRequired'), trigger: 'blur' }]
+}))
 
 const categoryName = (id) => categories.value.find((c) => c.id === id)?.name ?? '-'
 
@@ -190,11 +192,11 @@ async function doUpload({ file }) {
     headers: { Authorization: auth.token }
   })
   if (res.data.code !== 200) {
-    ElMessage.error(res.data.message || 'Upload failed')
+    ElMessage.error(res.data.message || t('admin.products.uploadFailed'))
     return
   }
   form.value.image = res.data.data
-  ElMessage.success('Image uploaded')
+  ElMessage.success(t('admin.products.imageUploaded'))
 }
 
 async function save() {
@@ -206,7 +208,7 @@ async function save() {
     } else {
       await adminCreateProduct(form.value)
     }
-    ElMessage.success('Saved')
+    ElMessage.success(t('common.saved'))
     dialogVisible.value = false
     await load()
   } finally {
@@ -217,14 +219,14 @@ async function save() {
 async function onToggleStatus(product) {
   const next = product.status === 1 ? 0 : 1
   await adminUpdateProductStatus(product.id, next)
-  ElMessage.success(next === 1 ? 'Published' : 'Unpublished')
+  ElMessage.success(next === 1 ? t('admin.products.published') : t('admin.products.unpublished'))
   await load()
 }
 
 async function onDelete(product) {
-  await ElMessageBox.confirm(`Delete product "${product.name}"?`, 'Confirm', { type: 'warning' })
+  await ElMessageBox.confirm(t('admin.products.deleteConfirm', { name: product.name }), t('common.confirm'), { type: 'warning' })
   await adminDeleteProduct(product.id)
-  ElMessage.success('Deleted')
+  ElMessage.success(t('common.deleted'))
   await load()
 }
 

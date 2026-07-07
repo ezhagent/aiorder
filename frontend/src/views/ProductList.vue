@@ -2,25 +2,25 @@
   <div class="page-container">
     <el-card class="filter-card">
       <div class="filter-row">
-        <span class="filter-label">Category:</span>
+        <span class="filter-label">{{ $t('list.categoryLabel') }}</span>
         <el-radio-group v-model="query.categoryId" @change="reload">
-          <el-radio-button :value="null">All</el-radio-button>
+          <el-radio-button :value="null">{{ $t('common.all') }}</el-radio-button>
           <el-radio-button v-for="c in categories" :key="c.id" :value="c.id">
             {{ c.name }}
           </el-radio-button>
         </el-radio-group>
       </div>
       <div class="filter-row">
-        <span class="filter-label">Sort by:</span>
+        <span class="filter-label">{{ $t('list.sortBy') }}</span>
         <el-radio-group v-model="query.sort" @change="reload">
-          <el-radio-button value="default">Newest</el-radio-button>
-          <el-radio-button value="sales">Best selling</el-radio-button>
-          <el-radio-button value="price_asc">Price ↑</el-radio-button>
-          <el-radio-button value="price_desc">Price ↓</el-radio-button>
+          <el-radio-button value="default">{{ $t('list.newest') }}</el-radio-button>
+          <el-radio-button value="sales">{{ $t('list.bestSelling') }}</el-radio-button>
+          <el-radio-button value="price_asc">{{ $t('list.priceAsc') }}</el-radio-button>
+          <el-radio-button value="price_desc">{{ $t('list.priceDesc') }}</el-radio-button>
         </el-radio-group>
       </div>
       <div v-if="query.keyword" class="filter-row">
-        <span class="filter-label">Search:</span>
+        <span class="filter-label">{{ $t('list.searchLabel') }}</span>
         <el-tag closable @close="clearKeyword">{{ query.keyword }}</el-tag>
       </div>
     </el-card>
@@ -30,7 +30,7 @@
         <ProductCard :product="p" class="grid-card" />
       </el-col>
     </el-row>
-    <el-empty v-if="!loading && products.length === 0" description="No products found" />
+    <el-empty v-if="!loading && products.length === 0" :description="$t('list.noProducts')" />
 
     <div class="pagination-row">
       <el-pagination

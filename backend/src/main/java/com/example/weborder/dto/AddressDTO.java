@@ -7,25 +7,25 @@ import lombok.Data;
 @Data
 public class AddressDTO {
 
-    @NotBlank(message = "must not be blank")
-    @Size(max = 50, message = "length must be at most 50 characters")
+    @NotBlank(message = "{v.required}")
+    @Size(max = 50, message = "{v.maxlength}")
     private String receiver;
 
-    @NotBlank(message = "must not be blank")
-    @Size(max = 20, message = "length must be at most 20 characters")
+    @NotBlank(message = "{v.required}")
+    @Size(max = 20, message = "{v.maxlength}")
     private String phone;
 
-    @NotBlank(message = "must not be blank")
+    @NotBlank(message = "{v.required}")
     private String province;
 
-    @NotBlank(message = "must not be blank")
+    @NotBlank(message = "{v.required}")
     private String city;
 
-    @NotBlank(message = "must not be blank")
+    @NotBlank(message = "{v.required}")
     private String district;
 
-    @NotBlank(message = "must not be blank")
-    @Size(max = 200, message = "length must be at most 200 characters")
+    @NotBlank(message = "{v.required}")
+    @Size(max = 200, message = "{v.maxlength}")
     private String detailAddress;
 
     private Integer isDefault = 0;

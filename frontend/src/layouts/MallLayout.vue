@@ -4,13 +4,13 @@
       <div class="header-inner">
         <router-link to="/" class="logo">
           <el-icon size="26"><ShoppingBag /></el-icon>
-          <span>Web Order Mall</span>
+          <span>{{ $t('app.title') }}</span>
         </router-link>
 
         <el-input
           v-model="keyword"
           class="search-box"
-          placeholder="Search products..."
+          :placeholder="$t('nav.searchPlaceholder')"
           clearable
           @keyup.enter="doSearch"
         >
@@ -20,12 +20,12 @@
         </el-input>
 
         <nav class="header-nav">
-          <router-link to="/products">Products</router-link>
+          <router-link to="/products">{{ $t('nav.products') }}</router-link>
           <router-link to="/cart">
             <el-icon><ShoppingCart /></el-icon>
-            Cart
+            {{ $t('nav.cart') }}
           </router-link>
-          <router-link v-if="auth.isLoggedIn" to="/orders">My Orders</router-link>
+          <router-link v-if="auth.isLoggedIn" to="/orders">{{ $t('nav.myOrders') }}</router-link>
 
           <template v-if="auth.isLoggedIn">
             <el-dropdown @command="onCommand">
@@ -36,18 +36,22 @@
               </span>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item command="profile">Profile</el-dropdown-item>
-                  <el-dropdown-item command="addresses">Addresses</el-dropdown-item>
-                  <el-dropdown-item v-if="auth.isAdmin" command="admin" divided>Admin console</el-dropdown-item>
-                  <el-dropdown-item command="logout" divided>Log out</el-dropdown-item>
+                  <el-dropdown-item command="profile">{{ $t('nav.profile') }}</el-dropdown-item>
+                  <el-dropdown-item command="addresses">{{ $t('nav.addresses') }}</el-dropdown-item>
+                  <el-dropdown-item v-if="auth.isAdmin" command="admin" divided>
+                    {{ $t('nav.adminConsole') }}
+                  </el-dropdown-item>
+                  <el-dropdown-item command="logout" divided>{{ $t('nav.logout') }}</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
           </template>
           <template v-else>
-            <router-link to="/login">Log in</router-link>
-            <router-link to="/register">Register</router-link>
+            <router-link to="/login">{{ $t('nav.login') }}</router-link>
+            <router-link to="/register">{{ $t('nav.register') }}</router-link>
           </template>
+
+          <LangSwitcher />
         </nav>
       </div>
     </header>
@@ -56,7 +60,7 @@
       <router-view />
     </main>
 
-    <footer class="mall-footer">Web Order Mall — course project demo</footer>
+    <footer class="mall-footer">{{ $t('app.footer') }}</footer>
   </div>
 </template>
 
@@ -65,6 +69,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import { useAuthStore } from '../stores/auth'
+import LangSwitcher from '../components/LangSwitcher.vue'
 
 const router = useRouter()
 const auth = useAuthStore()

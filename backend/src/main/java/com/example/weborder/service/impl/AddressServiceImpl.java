@@ -86,7 +86,7 @@ public class AddressServiceImpl implements AddressService {
     private Address getOwnAddress(Long userId, Long addressId) {
         Address address = addressMapper.selectById(addressId);
         if (address == null || !address.getUserId().equals(userId)) {
-            throw new BusinessException("address not found");
+            throw new BusinessException("error.address.notfound");
         }
         return address;
     }

@@ -1,37 +1,37 @@
 <template>
   <el-card>
     <div class="table-head">
-      <h3>User management</h3>
+      <h3>{{ $t('admin.users.title') }}</h3>
     </div>
 
     <el-form inline class="search-form">
-      <el-form-item label="Username">
-        <el-input v-model="query.keyword" placeholder="Search username" clearable @keyup.enter="reload" />
+      <el-form-item :label="$t('auth.username')">
+        <el-input v-model="query.keyword" :placeholder="$t('admin.users.searchPlaceholder')" clearable @keyup.enter="reload" />
       </el-form-item>
-      <el-button type="primary" :icon="Search" @click="reload">Search</el-button>
+      <el-button type="primary" :icon="Search" @click="reload">{{ $t('common.search') }}</el-button>
     </el-form>
 
     <el-table :data="users" v-loading="loading">
       <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="username" label="Username" min-width="130" />
-      <el-table-column prop="nickname" label="Nickname" min-width="130" />
-      <el-table-column prop="phone" label="Phone" width="140" />
-      <el-table-column label="Role" width="100">
+      <el-table-column prop="username" :label="$t('auth.username')" min-width="130" />
+      <el-table-column prop="nickname" :label="$t('admin.users.nickname')" min-width="130" />
+      <el-table-column prop="phone" :label="$t('admin.users.phone')" width="140" />
+      <el-table-column :label="$t('admin.users.role')" width="100">
         <template #default="{ row }">
           <el-tag :type="row.role === 'ADMIN' ? 'danger' : 'primary'">{{ row.role }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Status" width="110">
+      <el-table-column :label="$t('common.status')" width="110">
         <template #default="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'info'">
-            {{ row.status === 1 ? 'Enabled' : 'Disabled' }}
+            {{ row.status === 1 ? $t('common.enabled') : $t('common.disabled') }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Registered" width="170">
+      <el-table-column :label="$t('admin.users.registered')" width="170">
         <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="Actions" width="120">
+      <el-table-column :label="$t('common.actions')" width="120">
         <template #default="{ row }">
           <el-button
             v-if="row.role !== 'ADMIN'"
@@ -39,7 +39,7 @@
             :type="row.status === 1 ? 'danger' : 'success'"
             @click="onToggle(row)"
           >
-            {{ row.status === 1 ? 'Disable' : 'Enable' }}
+            {{ row.status === 1 ? $t('admin.users.disable') : $t('admin.users.enable') }}
           </el-button>
         </template>
       </el-table-column>
@@ -60,10 +60,13 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search } from '@element-plus/icons-vue'
 import { adminFetchUsers, adminUpdateUserStatus } from '../../api/admin'
 import { formatTime } from '../../utils/format'
+
+const { t } = useI18n()
 
 const users = ref([])
 const total = ref(0)
@@ -91,12 +94,14 @@ const onPage = (page) => { query.page = page; load() }
 async function onToggle(user) {
   const next = user.status === 1 ? 0 : 1
   await ElMessageBox.confirm(
-    `${next === 1 ? 'Enable' : 'Disable'} user "${user.username}"?`,
-    'Confirm',
+    next === 1
+      ? t('admin.users.enableConfirm', { name: user.username })
+      : t('admin.users.disableConfirm', { name: user.username }),
+    t('common.confirm'),
     { type: 'warning' }
   )
   await adminUpdateUserStatus(user.id, next)
-  ElMessage.success(next === 1 ? 'User enabled' : 'User disabled')
+  ElMessage.success(next === 1 ? t('admin.users.enabled') : t('admin.users.disabled'))
   await load()
 }
 

@@ -4,18 +4,18 @@
       <el-card class="block">
         <div class="detail-head">
           <div>
-            <h2 class="order-no">Order No. {{ order.orderNo }}</h2>
+            <h2 class="order-no">{{ $t('orders.orderNo') }} {{ order.orderNo }}</h2>
             <el-tag :type="orderStatusType(order.status)" size="large">
               {{ orderStatusLabel(order.status) }}
             </el-tag>
           </div>
           <div class="head-actions">
             <template v-if="order.status === 'PENDING_PAYMENT'">
-              <el-button type="primary" @click="onPay">Pay now</el-button>
-              <el-button type="danger" plain @click="onCancel">Cancel order</el-button>
+              <el-button type="primary" @click="onPay">{{ $t('orders.payNow') }}</el-button>
+              <el-button type="danger" plain @click="onCancel">{{ $t('orderDetail.cancelOrder') }}</el-button>
             </template>
             <el-button v-if="order.status === 'SHIPPED'" type="success" @click="onConfirm">
-              Confirm receipt
+              {{ $t('orders.confirmReceipt') }}
             </el-button>
           </div>
         </div>
@@ -27,27 +27,27 @@
           align-center
           class="steps"
         >
-          <el-step title="Created" :description="formatTime(order.createTime)" />
-          <el-step title="Paid" :description="formatTime(order.payTime)" />
-          <el-step title="Shipped" :description="formatTime(order.shipTime)" />
-          <el-step title="Completed" :description="formatTime(order.finishTime)" />
+          <el-step :title="$t('orderDetail.created')" :description="formatTime(order.createTime)" />
+          <el-step :title="$t('orderDetail.paid')" :description="formatTime(order.payTime)" />
+          <el-step :title="$t('orderDetail.shipped')" :description="formatTime(order.shipTime)" />
+          <el-step :title="$t('orderDetail.completed')" :description="formatTime(order.finishTime)" />
         </el-steps>
         <el-alert
           v-else
           type="error"
           :closable="false"
-          :title="`Order cancelled at ${formatTime(order.cancelTime)}`"
+          :title="$t('orderDetail.cancelledAt', { time: formatTime(order.cancelTime) })"
         />
       </el-card>
 
-      <el-card class="block" header="Delivery information">
+      <el-card class="block" :header="$t('orderDetail.deliveryInfo')">
         <p><b>{{ order.receiverName }}</b> {{ order.receiverPhone }}</p>
         <p class="muted">{{ order.receiverAddress }}</p>
       </el-card>
 
-      <el-card class="block" header="Items">
+      <el-card class="block" :header="$t('orderDetail.items')">
         <el-table :data="order.items">
-          <el-table-column label="Product" min-width="240">
+          <el-table-column :label="$t('common.product')" min-width="240">
             <template #default="{ row }">
               <div class="cart-product" @click="$router.push(`/products/${row.productId}`)">
                 <img :src="row.productImage" class="cart-img" />
@@ -55,18 +55,18 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="Price (at purchase)" width="160">
+          <el-table-column :label="$t('orderDetail.priceAtPurchase')" width="160">
             <template #default="{ row }">{{ formatPrice(row.productPrice) }}</template>
           </el-table-column>
-          <el-table-column label="Quantity" width="100" prop="quantity" />
-          <el-table-column label="Subtotal" width="130">
+          <el-table-column :label="$t('common.quantity')" width="100" prop="quantity" />
+          <el-table-column :label="$t('common.subtotal')" width="130">
             <template #default="{ row }">
               <span class="price">{{ formatPrice(row.subtotal) }}</span>
             </template>
           </el-table-column>
         </el-table>
         <div class="detail-total">
-          Order total:
+          {{ $t('orderDetail.orderTotal') }}
           <span class="price total">{{ formatPrice(order.totalAmount) }}</span>
         </div>
       </el-card>
@@ -77,11 +77,13 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchOrder, payOrder, cancelOrder, confirmOrder } from '../api/order'
 import { formatPrice, formatTime, orderStatusLabel, orderStatusType } from '../utils/format'
 
 const route = useRoute()
+const { t } = useI18n()
 const order = ref(null)
 const loading = ref(false)
 
@@ -106,26 +108,26 @@ async function load() {
 
 async function onPay() {
   await ElMessageBox.confirm(
-    `Simulate paying ${formatPrice(order.value.totalAmount)} for this order?`,
-    'Simulated payment',
-    { type: 'info', confirmButtonText: 'Pay' }
+    t('orders.payConfirm', { amount: formatPrice(order.value.totalAmount) }),
+    t('orders.payTitle'),
+    { type: 'info', confirmButtonText: t('orders.payAction') }
   )
   await payOrder(order.value.id)
-  ElMessage.success('Payment successful')
+  ElMessage.success(t('orders.paySuccess'))
   load()
 }
 
 async function onCancel() {
-  await ElMessageBox.confirm('Cancel this order? Stock will be restored.', 'Confirm', { type: 'warning' })
+  await ElMessageBox.confirm(t('orders.cancelConfirm'), t('common.confirm'), { type: 'warning' })
   await cancelOrder(order.value.id)
-  ElMessage.success('Order cancelled')
+  ElMessage.success(t('orders.cancelled'))
   load()
 }
 
 async function onConfirm() {
-  await ElMessageBox.confirm('Confirm that you received this order?', 'Confirm receipt', { type: 'info' })
+  await ElMessageBox.confirm(t('orders.receiptConfirm'), t('orders.confirmReceipt'), { type: 'info' })
   await confirmOrder(order.value.id)
-  ElMessage.success('Order completed')
+  ElMessage.success(t('orders.completed'))
   load()
 }
 

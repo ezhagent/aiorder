@@ -5,7 +5,7 @@
     <div class="product-subtitle">{{ product.subtitle }}</div>
     <div class="product-bottom">
       <span class="price">{{ formatPrice(product.price) }}</span>
-      <span class="sales">{{ product.sales }} sold</span>
+      <span class="sales">{{ $t('product.sold', { n: product.sales }) }}</span>
     </div>
   </el-card>
 </template>

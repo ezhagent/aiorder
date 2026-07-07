@@ -58,7 +58,7 @@ public class CategoryServiceImpl implements CategoryService {
         Long productCount = productMapper.selectCount(
                 new LambdaQueryWrapper<Product>().eq(Product::getCategoryId, id));
         if (productCount > 0) {
-            throw new BusinessException("cannot delete: this category still contains products");
+            throw new BusinessException("error.category.hasproducts");
         }
         categoryMapper.deleteById(id);
     }
@@ -66,7 +66,7 @@ public class CategoryServiceImpl implements CategoryService {
     private Category getOrThrow(Long id) {
         Category category = categoryMapper.selectById(id);
         if (category == null) {
-            throw new BusinessException("category not found");
+            throw new BusinessException("error.category.notfound");
         }
         return category;
     }

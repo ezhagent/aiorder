@@ -1,9 +1,9 @@
 <template>
   <div class="page-container">
-    <h2>Shopping cart</h2>
+    <h2>{{ $t('cart.title') }}</h2>
     <el-card v-loading="loading">
-      <el-empty v-if="items.length === 0" description="Your cart is empty">
-        <el-button type="primary" @click="$router.push('/products')">Browse products</el-button>
+      <el-empty v-if="items.length === 0" :description="$t('cart.empty')">
+        <el-button type="primary" @click="$router.push('/products')">{{ $t('cart.browse') }}</el-button>
       </el-empty>
 
       <template v-else>
@@ -17,21 +17,21 @@
               />
             </template>
           </el-table-column>
-          <el-table-column label="Product" min-width="260">
+          <el-table-column :label="$t('common.product')" min-width="260">
             <template #default="{ row }">
               <div class="cart-product" @click="$router.push(`/products/${row.productId}`)">
                 <img :src="row.productImage" class="cart-img" />
                 <div>
                   <div class="cart-name">{{ row.productName }}</div>
-                  <el-tag v-if="row.productStatus !== 1" type="danger" size="small">unavailable</el-tag>
+                  <el-tag v-if="row.productStatus !== 1" type="danger" size="small">{{ $t('cart.unavailable') }}</el-tag>
                 </div>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="Price" width="120">
+          <el-table-column :label="$t('common.price')" width="120">
             <template #default="{ row }">{{ formatPrice(row.price) }}</template>
           </el-table-column>
-          <el-table-column label="Quantity" width="160">
+          <el-table-column :label="$t('common.quantity')" width="160">
             <template #default="{ row }">
               <el-input-number
                 :model-value="row.quantity"
@@ -43,7 +43,7 @@
               />
             </template>
           </el-table-column>
-          <el-table-column label="Subtotal" width="130">
+          <el-table-column :label="$t('common.subtotal')" width="130">
             <template #default="{ row }">
               <span class="price">{{ formatPrice(row.subtotal) }}</span>
             </template>
@@ -57,7 +57,7 @@
 
         <div class="cart-footer">
           <span>
-            Selected <b>{{ selectedItems.length }}</b> item(s), total:
+            {{ $t('cart.selectedInfo', { n: selectedItems.length }) }}
             <span class="price total">{{ formatPrice(selectedTotal) }}</span>
           </span>
           <el-button
@@ -66,7 +66,7 @@
             :disabled="selectedItems.length === 0"
             @click="$router.push('/checkout')"
           >
-            Checkout
+            {{ $t('cart.checkout') }}
           </el-button>
         </div>
       </template>
@@ -76,10 +76,13 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete } from '@element-plus/icons-vue'
 import { fetchCart, updateCartQuantity, removeCartItem, updateCartSelected } from '../api/cart'
 import { formatPrice } from '../utils/format'
+
+const { t } = useI18n()
 
 const items = ref([])
 const loading = ref(false)
@@ -107,9 +110,9 @@ async function onSelect(row, value) {
 }
 
 async function onRemove(row) {
-  await ElMessageBox.confirm(`Remove "${row.productName}" from the cart?`, 'Confirm', { type: 'warning' })
+  await ElMessageBox.confirm(t('cart.removeConfirm', { name: row.productName }), t('common.confirm'), { type: 'warning' })
   await removeCartItem(row.id)
-  ElMessage.success('Removed')
+  ElMessage.success(t('cart.removed'))
   await load()
 }
 

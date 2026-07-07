@@ -9,17 +9,17 @@ import lombok.Data;
 @Data
 public class ReviewCreateDTO {
 
-    @NotNull(message = "must not be null")
+    @NotNull(message = "{v.required}")
     private Long orderId;
 
-    @NotNull(message = "must not be null")
+    @NotNull(message = "{v.required}")
     private Long productId;
 
-    @NotNull(message = "must not be null")
-    @Min(value = 1, message = "must be between 1 and 5")
-    @Max(value = 5, message = "must be between 1 and 5")
+    @NotNull(message = "{v.required}")
+    @Min(value = 1, message = "{v.rating}")
+    @Max(value = 5, message = "{v.rating}")
     private Integer rating;
 
-    @Size(max = 500, message = "length must be at most 500 characters")
+    @Size(max = 500, message = "{v.maxlength}")
     private String content;
 }

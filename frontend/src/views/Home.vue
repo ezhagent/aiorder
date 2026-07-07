@@ -5,12 +5,12 @@
         <div class="banner-item" :style="{ background: b.bg }">
           <h2>{{ b.title }}</h2>
           <p>{{ b.text }}</p>
-          <el-button type="primary" round @click="$router.push(b.link)">Shop now</el-button>
+          <el-button type="primary" round @click="$router.push(b.link)">{{ $t('home.shopNow') }}</el-button>
         </div>
       </el-carousel-item>
     </el-carousel>
 
-    <h3 class="section-title">Categories</h3>
+    <h3 class="section-title">{{ $t('home.categories') }}</h3>
     <div class="category-row">
       <el-card
         v-for="c in categories"
@@ -24,7 +24,7 @@
       </el-card>
     </div>
 
-    <h3 class="section-title">Best sellers</h3>
+    <h3 class="section-title">{{ $t('home.bestSellers') }}</h3>
     <el-row :gutter="16" v-loading="loading">
       <el-col v-for="p in hotProducts" :key="p.id" :xs="12" :sm="8" :md="6">
         <ProductCard :product="p" class="grid-card" />
@@ -34,34 +34,37 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import ProductCard from '../components/ProductCard.vue'
 import { fetchCategories, fetchProducts } from '../api/product'
+
+const { t } = useI18n()
 
 const categories = ref([])
 const hotProducts = ref([])
 const loading = ref(false)
 
-const banners = [
+const banners = computed(() => [
   {
-    title: 'Mid-year tech sale',
-    text: 'Laptops, phones and accessories at great prices',
+    title: t('home.banner1Title'),
+    text: t('home.banner1Text'),
     link: '/products?categoryId=2',
     bg: 'linear-gradient(120deg, #409eff, #6c5ce7)'
   },
   {
-    title: 'Fresh coffee, every morning',
-    text: 'Arabica beans roasted within 30 days',
+    title: t('home.banner2Title'),
+    text: t('home.banner2Text'),
     link: '/products?categoryId=4',
     bg: 'linear-gradient(120deg, #a0522d, #e17055)'
   },
   {
-    title: 'Back to study',
-    text: 'Books and stationery for the new semester',
+    title: t('home.banner3Title'),
+    text: t('home.banner3Text'),
     link: '/products?categoryId=5',
     bg: 'linear-gradient(120deg, #16a085, #55efc4)'
   }
-]
+])
 
 onMounted(async () => {
   loading.value = true

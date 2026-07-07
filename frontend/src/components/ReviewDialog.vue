@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="Review products" width="560px">
+  <el-dialog v-model="visible" :title="$t('review.title')" width="560px">
     <div v-for="item in items" :key="item.id" class="review-row">
       <img :src="item.productImage" class="review-img" />
       <div class="review-body">
@@ -11,7 +11,7 @@
           :rows="2"
           maxlength="500"
           show-word-limit
-          placeholder="Share your experience with this product (optional)"
+          :placeholder="$t('review.placeholder')"
         />
       </div>
       <el-button
@@ -20,7 +20,7 @@
         :loading="item.submitting"
         @click="submit(item)"
       >
-        {{ item.done ? 'Reviewed' : 'Submit' }}
+        {{ item.done ? $t('review.reviewed') : $t('review.submit') }}
       </el-button>
     </div>
   </el-dialog>
@@ -28,8 +28,11 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { createReview } from '../api/order'
+
+const { t } = useI18n()
 
 const emit = defineEmits(['submitted'])
 const visible = ref(false)
@@ -57,7 +60,7 @@ async function submit(item) {
       content: item.form.content || undefined
     })
     item.done = true
-    ElMessage.success('Thanks for your review!')
+    ElMessage.success(t('review.thanks'))
     emit('submitted')
   } finally {
     item.submitting = false

@@ -66,14 +66,14 @@ public class CartServiceImpl implements CartService {
     public void add(Long userId, CartAddDTO dto) {
         Product product = productMapper.selectById(dto.getProductId());
         if (product == null || product.getStatus() != ProductStatus.ON_SALE) {
-            throw new BusinessException("product not found or no longer available");
+            throw new BusinessException("error.product.notfound");
         }
         Cart existing = cartMapper.selectOne(new LambdaQueryWrapper<Cart>()
                 .eq(Cart::getUserId, userId)
                 .eq(Cart::getProductId, dto.getProductId()));
         int newQuantity = dto.getQuantity() + (existing == null ? 0 : existing.getQuantity());
         if (newQuantity > product.getStock()) {
-            throw new BusinessException("insufficient stock: only " + product.getStock() + " left");
+            throw new BusinessException("error.stock.insufficient", product.getName(), product.getStock());
         }
         if (existing == null) {
             Cart cart = new Cart();
@@ -93,10 +93,10 @@ public class CartServiceImpl implements CartService {
         Cart cart = getOwnCart(userId, cartId);
         Product product = productMapper.selectById(cart.getProductId());
         if (product == null || product.getStatus() != ProductStatus.ON_SALE) {
-            throw new BusinessException("product not found or no longer available");
+            throw new BusinessException("error.product.notfound");
         }
         if (quantity > product.getStock()) {
-            throw new BusinessException("insufficient stock: only " + product.getStock() + " left");
+            throw new BusinessException("error.stock.insufficient", product.getName(), product.getStock());
         }
         cart.setQuantity(quantity);
         cartMapper.updateById(cart);
@@ -118,7 +118,7 @@ public class CartServiceImpl implements CartService {
     private Cart getOwnCart(Long userId, Long cartId) {
         Cart cart = cartMapper.selectById(cartId);
         if (cart == null || !cart.getUserId().equals(userId)) {
-            throw new BusinessException("cart item not found");
+            throw new BusinessException("error.cart.notfound");
         }
         return cart;
     }

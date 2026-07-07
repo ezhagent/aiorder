@@ -1,25 +1,25 @@
 <template>
   <el-card>
     <div class="table-head">
-      <h3>Review management</h3>
+      <h3>{{ $t('admin.reviews.title') }}</h3>
     </div>
 
     <el-table :data="reviews" v-loading="loading">
       <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="productName" label="Product" min-width="180" />
-      <el-table-column prop="nickname" label="User" width="120" />
-      <el-table-column label="Rating" width="150">
+      <el-table-column prop="productName" :label="$t('common.product')" min-width="180" />
+      <el-table-column prop="nickname" :label="$t('admin.orders.user')" width="120" />
+      <el-table-column :label="$t('admin.reviews.rating')" width="150">
         <template #default="{ row }">
           <el-rate :model-value="row.rating" disabled size="small" />
         </template>
       </el-table-column>
-      <el-table-column prop="content" label="Content" min-width="220" show-overflow-tooltip />
-      <el-table-column label="Time" width="170">
+      <el-table-column prop="content" :label="$t('admin.reviews.content')" min-width="220" show-overflow-tooltip />
+      <el-table-column :label="$t('admin.reviews.time')" width="170">
         <template #default="{ row }">{{ formatTime(row.createTime) }}</template>
       </el-table-column>
-      <el-table-column label="Actions" width="100">
+      <el-table-column :label="$t('common.actions')" width="100">
         <template #default="{ row }">
-          <el-button link type="danger" @click="onDelete(row)">Delete</el-button>
+          <el-button link type="danger" @click="onDelete(row)">{{ $t('common.delete') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -39,10 +39,12 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { adminFetchReviews, adminDeleteReview } from '../../api/admin'
 import { formatTime } from '../../utils/format'
 
+const { t } = useI18n()
 const reviews = ref([])
 const total = ref(0)
 const loading = ref(false)
@@ -62,9 +64,9 @@ async function load() {
 const onPage = (page) => { query.page = page; load() }
 
 async function onDelete(review) {
-  await ElMessageBox.confirm('Delete this review?', 'Confirm', { type: 'warning' })
+  await ElMessageBox.confirm(t('admin.reviews.deleteConfirm'), t('common.confirm'), { type: 'warning' })
   await adminDeleteReview(review.id)
-  ElMessage.success('Deleted')
+  ElMessage.success(t('common.deleted'))
   await load()
 }
 

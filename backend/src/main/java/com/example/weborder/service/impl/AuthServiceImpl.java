@@ -29,7 +29,7 @@ public class AuthServiceImpl implements AuthService {
         Long count = userMapper.selectCount(
                 new LambdaQueryWrapper<User>().eq(User::getUsername, dto.getUsername()));
         if (count > 0) {
-            throw new BusinessException("username already exists");
+            throw new BusinessException("error.username.exists");
         }
         User user = new User();
         user.setUsername(dto.getUsername());
@@ -45,10 +45,10 @@ public class AuthServiceImpl implements AuthService {
         User user = userMapper.selectOne(
                 new LambdaQueryWrapper<User>().eq(User::getUsername, dto.getUsername()));
         if (user == null || !passwordEncoder.matches(dto.getPassword(), user.getPassword())) {
-            throw new BusinessException("incorrect username or password");
+            throw new BusinessException("error.login.invalid");
         }
         if (user.getStatus() == UserStatus.DISABLED) {
-            throw new BusinessException("this account has been disabled");
+            throw new BusinessException("error.account.disabled");
         }
         StpUtil.login(user.getId());
         return new LoginVO(StpUtil.getTokenName(), StpUtil.getTokenValue(), UserVO.from(user));

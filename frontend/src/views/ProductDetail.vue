@@ -10,12 +10,12 @@
           <p class="detail-subtitle">{{ product.subtitle }}</p>
           <div class="detail-price price">{{ formatPrice(product.price) }}</div>
           <div class="detail-meta">
-            <span>Stock: {{ product.stock }}</span>
+            <span>{{ $t('product.stock') }}: {{ product.stock }}</span>
             <el-divider direction="vertical" />
-            <span>{{ product.sales }} sold</span>
+            <span>{{ $t('product.sold', { n: product.sales }) }}</span>
           </div>
           <div class="detail-buy">
-            <span>Quantity:</span>
+            <span>{{ $t('common.quantity') }}:</span>
             <el-input-number v-model="quantity" :min="1" :max="Math.max(product.stock, 1)" />
             <el-button
               type="primary"
@@ -24,18 +24,18 @@
               :disabled="product.stock === 0"
               @click="onAddToCart"
             >
-              {{ product.stock === 0 ? 'Out of stock' : 'Add to cart' }}
+              {{ product.stock === 0 ? $t('product.outOfStock') : $t('product.addToCart') }}
             </el-button>
           </div>
         </el-col>
       </el-row>
 
       <el-tabs class="detail-tabs">
-        <el-tab-pane label="Description">
-          <p class="description">{{ product.description || 'No description.' }}</p>
+        <el-tab-pane :label="$t('product.description')">
+          <p class="description">{{ product.description || $t('product.noDescription') }}</p>
         </el-tab-pane>
-        <el-tab-pane :label="`Reviews (${reviewTotal})`">
-          <el-empty v-if="reviews.length === 0" description="No reviews yet" />
+        <el-tab-pane :label="$t('product.reviews', { n: reviewTotal })">
+          <el-empty v-if="reviews.length === 0" :description="$t('product.noReviews')" />
           <div v-for="r in reviews" :key="r.id" class="review-item">
             <div class="review-head">
               <el-avatar :size="28">{{ (r.nickname || '?')[0] }}</el-avatar>
@@ -63,6 +63,7 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { ShoppingCart } from '@element-plus/icons-vue'
 import { fetchProduct, fetchProductReviews } from '../api/product'
@@ -72,6 +73,7 @@ import { formatPrice, formatTime } from '../utils/format'
 
 const route = useRoute()
 const router = useRouter()
+const { t } = useI18n()
 const auth = useAuthStore()
 
 const product = ref(null)
@@ -98,7 +100,7 @@ async function onAddToCart() {
     return
   }
   await addToCart(product.value.id, quantity.value)
-  ElMessage.success('Added to cart')
+  ElMessage.success(t('product.addedToCart'))
 }
 
 onMounted(async () => {

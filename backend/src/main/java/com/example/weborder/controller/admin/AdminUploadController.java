@@ -33,13 +33,13 @@ public class AdminUploadController {
     @PostMapping
     public Result<String> upload(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
-            throw new BusinessException("file is empty");
+            throw new BusinessException("error.upload.empty");
         }
         String original = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         int dot = original.lastIndexOf('.');
         String ext = dot < 0 ? "" : original.substring(dot + 1).toLowerCase(Locale.ROOT);
         if (!ALLOWED_EXTENSIONS.contains(ext)) {
-            throw new BusinessException("only image files are allowed (jpg, png, gif, webp, svg)");
+            throw new BusinessException("error.upload.type");
         }
         try {
             Path dir = Paths.get(uploadDir).toAbsolutePath();
@@ -49,7 +49,7 @@ public class AdminUploadController {
             return Result.success("/upload/" + filename);
         } catch (IOException e) {
             log.error("failed to store uploaded file", e);
-            throw new BusinessException(500, "failed to store uploaded file");
+            throw new BusinessException(500, "error.upload.failed");
         }
     }
 }

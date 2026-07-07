@@ -16,6 +16,13 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 5MB
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
+    fallback-to-system-locale: false
+  web:
+    # default when the request has no Accept-Language header
+    locale: en
 
 mybatis-plus:
   configuration:

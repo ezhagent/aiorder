@@ -1,57 +1,59 @@
 <template>
   <el-card>
     <div class="table-head">
-      <h3>Category management</h3>
-      <el-button type="primary" :icon="Plus" @click="openDialog()">Add category</el-button>
+      <h3>{{ $t('admin.categories.title') }}</h3>
+      <el-button type="primary" :icon="Plus" @click="openDialog()">{{ $t('admin.categories.add') }}</el-button>
     </div>
 
     <el-table :data="categories" v-loading="loading">
       <el-table-column prop="id" label="ID" width="70" />
-      <el-table-column prop="name" label="Name" min-width="160" />
-      <el-table-column prop="sort" label="Sort" width="90" />
-      <el-table-column label="Status" width="110">
+      <el-table-column prop="name" :label="$t('common.name')" min-width="160" />
+      <el-table-column prop="sort" :label="$t('admin.categories.sort')" width="90" />
+      <el-table-column :label="$t('common.status')" width="110">
         <template #default="{ row }">
           <el-tag :type="row.status === 1 ? 'success' : 'info'">
-            {{ row.status === 1 ? 'Enabled' : 'Disabled' }}
+            {{ row.status === 1 ? $t('common.enabled') : $t('common.disabled') }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="Actions" width="160">
+      <el-table-column :label="$t('common.actions')" width="160">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openDialog(row)">Edit</el-button>
-          <el-button link type="danger" @click="onDelete(row)">Delete</el-button>
+          <el-button link type="primary" @click="openDialog(row)">{{ $t('common.edit') }}</el-button>
+          <el-button link type="danger" @click="onDelete(row)">{{ $t('common.delete') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialogVisible" :title="editing ? 'Edit category' : 'Add category'" width="420px">
+    <el-dialog v-model="dialogVisible" :title="editing ? $t('admin.categories.editTitle') : $t('admin.categories.add')" width="420px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="Name" prop="name">
+        <el-form-item :label="$t('common.name')" prop="name">
           <el-input v-model="form.name" maxlength="50" />
         </el-form-item>
-        <el-form-item label="Sort" prop="sort">
+        <el-form-item :label="$t('admin.categories.sort')" prop="sort">
           <el-input-number v-model="form.sort" :min="0" />
         </el-form-item>
-        <el-form-item label="Status">
+        <el-form-item :label="$t('common.status')">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">Cancel</el-button>
-        <el-button type="primary" :loading="saving" @click="save">Save</el-button>
+        <el-button @click="dialogVisible = false">{{ $t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ $t('common.save') }}</el-button>
       </template>
     </el-dialog>
   </el-card>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus } from '@element-plus/icons-vue'
 import {
   adminFetchCategories, adminCreateCategory, adminUpdateCategory, adminDeleteCategory
 } from '../../api/admin'
 
+const { t } = useI18n()
 const categories = ref([])
 const loading = ref(false)
 const dialogVisible = ref(false)
@@ -60,7 +62,9 @@ const editing = ref(null)
 const formRef = ref()
 const form = ref({ name: '', sort: 0, status: 1 })
 
-const rules = { name: [{ required: true, message: 'Please enter the category name', trigger: 'blur' }] }
+const rules = computed(() => ({
+  name: [{ required: true, message: t('admin.categories.nameRequired'), trigger: 'blur' }]
+}))
 
 async function load() {
   loading.value = true
@@ -88,7 +92,7 @@ async function save() {
     } else {
       await adminCreateCategory(form.value)
     }
-    ElMessage.success('Saved')
+    ElMessage.success(t('common.saved'))
     dialogVisible.value = false
     await load()
   } finally {
@@ -97,9 +101,9 @@ async function save() {
 }
 
 async function onDelete(category) {
-  await ElMessageBox.confirm(`Delete category "${category.name}"?`, 'Confirm', { type: 'warning' })
+  await ElMessageBox.confirm(t('admin.categories.deleteConfirm', { name: category.name }), t('common.confirm'), { type: 'warning' })
   await adminDeleteCategory(category.id)
-  ElMessage.success('Deleted')
+  ElMessage.success(t('common.deleted'))
   await load()
 }
 

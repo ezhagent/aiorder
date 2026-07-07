@@ -6,9 +6,9 @@ import lombok.Data;
 @Data
 public class LoginDTO {
 
-    @NotBlank(message = "must not be blank")
+    @NotBlank(message = "{v.required}")
     private String username;
 
-    @NotBlank(message = "must not be blank")
+    @NotBlank(message = "{v.required}")
     private String password;
 }

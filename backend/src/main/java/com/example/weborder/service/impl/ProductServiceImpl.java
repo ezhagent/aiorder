@@ -46,7 +46,7 @@ public class ProductServiceImpl implements ProductService {
     public Product storeDetail(Long id) {
         Product product = productMapper.selectById(id);
         if (product == null || product.getStatus() != ProductStatus.ON_SALE) {
-            throw new BusinessException("product not found or no longer available");
+            throw new BusinessException("error.product.notfound");
         }
         return product;
     }
@@ -112,14 +112,14 @@ public class ProductServiceImpl implements ProductService {
     private void checkCategory(Long categoryId) {
         Category category = categoryMapper.selectById(categoryId);
         if (category == null) {
-            throw new BusinessException("category not found");
+            throw new BusinessException("error.category.notfound");
         }
     }
 
     private Product getOrThrow(Long id) {
         Product product = productMapper.selectById(id);
         if (product == null) {
-            throw new BusinessException("product not found");
+            throw new BusinessException("error.product.notfound");
         }
         return product;
     }

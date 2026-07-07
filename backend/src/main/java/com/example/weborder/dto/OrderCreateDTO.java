@@ -7,6 +7,6 @@ import lombok.Data;
 @Data
 public class OrderCreateDTO {
 
-    @NotNull(message = "must not be null")
+    @NotNull(message = "{v.required}")
     private Long addressId;
 }

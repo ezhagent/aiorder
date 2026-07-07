@@ -40,22 +40,22 @@ public class ReviewServiceImpl implements ReviewService {
     public void create(Long userId, ReviewCreateDTO dto) {
         Order order = orderMapper.selectById(dto.getOrderId());
         if (order == null || !order.getUserId().equals(userId)) {
-            throw new BusinessException("order not found");
+            throw new BusinessException("error.order.notfound");
         }
         if (order.getStatus() != OrderStatus.COMPLETED) {
-            throw new BusinessException("only completed orders can be reviewed");
+            throw new BusinessException("error.review.ordernotcompleted");
         }
         Long purchased = orderItemMapper.selectCount(new LambdaQueryWrapper<OrderItem>()
                 .eq(OrderItem::getOrderId, dto.getOrderId())
                 .eq(OrderItem::getProductId, dto.getProductId()));
         if (purchased == 0) {
-            throw new BusinessException("this product is not part of the given order");
+            throw new BusinessException("error.review.notpurchased");
         }
         Long existing = reviewMapper.selectCount(new LambdaQueryWrapper<Review>()
                 .eq(Review::getOrderId, dto.getOrderId())
                 .eq(Review::getProductId, dto.getProductId()));
         if (existing > 0) {
-            throw new BusinessException("you have already reviewed this product for this order");
+            throw new BusinessException("error.review.duplicate");
         }
         Review review = new Review();
         review.setUserId(userId);
@@ -90,7 +90,7 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public void delete(Long reviewId) {
         if (reviewMapper.selectById(reviewId) == null) {
-            throw new BusinessException("review not found");
+            throw new BusinessException("error.review.notfound");
         }
         reviewMapper.deleteById(reviewId);
     }

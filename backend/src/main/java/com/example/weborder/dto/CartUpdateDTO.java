@@ -7,7 +7,7 @@ import lombok.Data;
 @Data
 public class CartUpdateDTO {
 
-    @NotNull(message = "must not be null")
-    @Min(value = 1, message = "must be at least 1")
+    @NotNull(message = "{v.required}")
+    @Min(value = 1, message = "{v.min}")
     private Integer quantity;
 }

@@ -9,8 +9,8 @@ import lombok.Data;
 @Data
 public class SelectedDTO {
 
-    @NotNull(message = "must not be null")
-    @Min(value = 0, message = "must be 0 or 1")
-    @Max(value = 1, message = "must be 0 or 1")
+    @NotNull(message = "{v.required}")
+    @Min(value = 0, message = "{v.range01}")
+    @Max(value = 1, message = "{v.range01}")
     private Integer selected;
 }

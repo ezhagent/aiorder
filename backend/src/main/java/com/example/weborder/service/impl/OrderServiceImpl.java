@@ -49,13 +49,13 @@ public class OrderServiceImpl implements OrderService {
     public OrderVO create(Long userId, Long addressId) {
         Address address = addressMapper.selectById(addressId);
         if (address == null || !address.getUserId().equals(userId)) {
-            throw new BusinessException("address not found");
+            throw new BusinessException("error.address.notfound");
         }
         List<Cart> carts = cartMapper.selectList(new LambdaQueryWrapper<Cart>()
                 .eq(Cart::getUserId, userId)
                 .eq(Cart::getSelected, 1));
         if (carts.isEmpty()) {
-            throw new BusinessException("no cart items selected for checkout");
+            throw new BusinessException("error.cart.empty");
         }
 
         // recalculate the total from database prices; never trust frontend amounts
@@ -64,12 +64,12 @@ public class OrderServiceImpl implements OrderService {
         for (Cart cart : carts) {
             Product product = productMapper.selectById(cart.getProductId());
             if (product == null || product.getStatus() != ProductStatus.ON_SALE) {
-                throw new BusinessException("product \"" + (product == null
-                        ? "id " + cart.getProductId() : product.getName()) + "\" is no longer available");
+                throw new BusinessException("error.product.unavailable",
+                        product == null ? "#" + cart.getProductId() : product.getName());
             }
             if (cart.getQuantity() > product.getStock()) {
-                throw new BusinessException("insufficient stock for \"" + product.getName()
-                        + "\": only " + product.getStock() + " left");
+                throw new BusinessException("error.stock.insufficient",
+                        product.getName(), product.getStock());
             }
             BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(cart.getQuantity()));
             total = total.add(subtotal);
@@ -102,7 +102,9 @@ public class OrderServiceImpl implements OrderService {
             // atomic deduction; 0 affected rows means a concurrent order took the stock
             int affected = productMapper.deductStock(item.getProductId(), item.getQuantity());
             if (affected == 0) {
-                throw new BusinessException("insufficient stock for \"" + item.getProductName() + "\"");
+                Product current = productMapper.selectById(item.getProductId());
+                throw new BusinessException("error.stock.insufficient",
+                        item.getProductName(), current == null ? 0 : current.getStock());
             }
         }
 
@@ -133,7 +135,7 @@ public class OrderServiceImpl implements OrderService {
     public void pay(Long userId, Long orderId) {
         Order order = getOwnOrder(userId, orderId);
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-            throw new BusinessException("this order cannot be paid (current status: " + order.getStatus() + ")");
+            throw new BusinessException("error.order.paynotallowed");
         }
         order.setStatus(OrderStatus.PENDING_SHIPMENT);
         order.setPayTime(LocalDateTime.now());
@@ -149,7 +151,7 @@ public class OrderServiceImpl implements OrderService {
     public void cancel(Long userId, Long orderId) {
         Order order = getOwnOrder(userId, orderId);
         if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
-            throw new BusinessException("only unpaid orders can be cancelled");
+            throw new BusinessException("error.order.cancelnotallowed");
         }
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelTime(LocalDateTime.now());
@@ -164,7 +166,7 @@ public class OrderServiceImpl implements OrderService {
     public void confirmReceipt(Long userId, Long orderId) {
         Order order = getOwnOrder(userId, orderId);
         if (order.getStatus() != OrderStatus.SHIPPED) {
-            throw new BusinessException("only shipped orders can be confirmed as received");
+            throw new BusinessException("error.order.confirmnotallowed");
         }
         order.setStatus(OrderStatus.COMPLETED);
         order.setFinishTime(LocalDateTime.now());
@@ -184,7 +186,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderVO adminDetail(Long orderId) {
         Order order = orderMapper.selectById(orderId);
         if (order == null) {
-            throw new BusinessException("order not found");
+            throw new BusinessException("error.order.notfound");
         }
         OrderVO vo = OrderVO.from(order, itemsOf(orderId));
         User user = userMapper.selectById(order.getUserId());
@@ -196,10 +198,10 @@ public class OrderServiceImpl implements OrderService {
     public void ship(Long orderId) {
         Order order = orderMapper.selectById(orderId);
         if (order == null) {
-            throw new BusinessException("order not found");
+            throw new BusinessException("error.order.notfound");
         }
         if (order.getStatus() != OrderStatus.PENDING_SHIPMENT) {
-            throw new BusinessException("only paid orders awaiting shipment can be shipped");
+            throw new BusinessException("error.order.shipnotallowed");
         }
         order.setStatus(OrderStatus.SHIPPED);
         order.setShipTime(LocalDateTime.now());
@@ -239,7 +241,7 @@ public class OrderServiceImpl implements OrderService {
     private Order getOwnOrder(Long userId, Long orderId) {
         Order order = orderMapper.selectById(orderId);
         if (order == null || !order.getUserId().equals(userId)) {
-            throw new BusinessException("order not found");
+            throw new BusinessException("error.order.notfound");
         }
         return order;
     }
@@ -251,7 +253,7 @@ public class OrderServiceImpl implements OrderService {
         try {
             return OrderStatus.valueOf(status);
         } catch (IllegalArgumentException e) {
-            throw new BusinessException("unknown order status: " + status);
+            throw new BusinessException("error.order.unknownstatus", status);
         }
     }
 

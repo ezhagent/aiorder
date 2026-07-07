@@ -12,30 +12,30 @@ import lombok.Data;
 @Data
 public class ProductDTO {
 
-    @NotNull(message = "must not be null")
+    @NotNull(message = "{v.required}")
     private Long categoryId;
 
-    @NotBlank(message = "must not be blank")
-    @Size(max = 100, message = "length must be at most 100 characters")
+    @NotBlank(message = "{v.required}")
+    @Size(max = 100, message = "{v.maxlength}")
     private String name;
 
-    @Size(max = 200, message = "length must be at most 200 characters")
+    @Size(max = 200, message = "{v.maxlength}")
     private String subtitle;
 
     private String description;
 
-    @NotNull(message = "must not be null")
-    @DecimalMin(value = "0.01", message = "must be at least 0.01")
+    @NotNull(message = "{v.required}")
+    @DecimalMin(value = "0.01", message = "{v.min}")
     private BigDecimal price;
 
-    @NotNull(message = "must not be null")
-    @Min(value = 0, message = "cannot be negative")
+    @NotNull(message = "{v.required}")
+    @Min(value = 0, message = "{v.min}")
     private Integer stock;
 
-    @Size(max = 255, message = "length must be at most 255 characters")
+    @Size(max = 255, message = "{v.maxlength}")
     private String image;
 
-    @Min(value = 0, message = "must be 0 or 1")
-    @Max(value = 1, message = "must be 0 or 1")
+    @Min(value = 0, message = "{v.range01}")
+    @Max(value = 1, message = "{v.range01}")
     private Integer status = 1;
 }

@@ -9,13 +9,13 @@ import lombok.Data;
 @Data
 public class CategoryDTO {
 
-    @NotBlank(message = "must not be blank")
-    @Size(max = 50, message = "length must be at most 50 characters")
+    @NotBlank(message = "{v.required}")
+    @Size(max = 50, message = "{v.maxlength}")
     private String name;
 
     private Integer sort = 0;
 
-    @Min(value = 0, message = "must be 0 or 1")
-    @Max(value = 1, message = "must be 0 or 1")
+    @Min(value = 0, message = "{v.range01}")
+    @Max(value = 1, message = "{v.range01}")
     private Integer status = 1;
 }

@@ -3,32 +3,32 @@
     <el-aside width="210px" class="admin-aside">
       <div class="admin-logo">
         <el-icon size="22"><ShoppingBag /></el-icon>
-        <span>Mall Admin</span>
+        <span>{{ $t('admin.logo') }}</span>
       </div>
       <el-menu router :default-active="$route.path" class="admin-menu">
         <el-menu-item index="/admin/dashboard">
           <el-icon><DataLine /></el-icon>
-          <span>Dashboard</span>
+          <span>{{ $t('admin.menu.dashboard') }}</span>
         </el-menu-item>
         <el-menu-item index="/admin/categories">
           <el-icon><Menu /></el-icon>
-          <span>Categories</span>
+          <span>{{ $t('admin.menu.categories') }}</span>
         </el-menu-item>
         <el-menu-item index="/admin/products">
           <el-icon><Goods /></el-icon>
-          <span>Products</span>
+          <span>{{ $t('admin.menu.products') }}</span>
         </el-menu-item>
         <el-menu-item index="/admin/orders">
           <el-icon><List /></el-icon>
-          <span>Orders</span>
+          <span>{{ $t('admin.menu.orders') }}</span>
         </el-menu-item>
         <el-menu-item index="/admin/users">
           <el-icon><User /></el-icon>
-          <span>Users</span>
+          <span>{{ $t('admin.menu.users') }}</span>
         </el-menu-item>
         <el-menu-item index="/admin/reviews">
           <el-icon><ChatDotRound /></el-icon>
-          <span>Reviews</span>
+          <span>{{ $t('admin.menu.reviews') }}</span>
         </el-menu-item>
       </el-menu>
     </el-aside>
@@ -37,20 +37,23 @@
       <el-header class="admin-header">
         <router-link to="/" class="back-link">
           <el-icon><Back /></el-icon>
-          Back to mall
+          {{ $t('admin.backToMall') }}
         </router-link>
-        <el-dropdown @command="onCommand">
-          <span class="user-entry">
-            <el-icon><User /></el-icon>
-            {{ auth.user?.nickname || auth.user?.username }}
-            <el-icon><ArrowDown /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="logout">Log out</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="header-right">
+          <LangSwitcher />
+          <el-dropdown @command="onCommand">
+            <span class="user-entry">
+              <el-icon><User /></el-icon>
+              {{ auth.user?.nickname || auth.user?.username }}
+              <el-icon><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="logout">{{ $t('nav.logout') }}</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </el-header>
       <el-main>
         <router-view />
@@ -62,6 +65,7 @@
 <script setup>
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import LangSwitcher from '../components/LangSwitcher.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -100,6 +104,11 @@ async function onCommand(command) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
 }
 .back-link {
   display: inline-flex;

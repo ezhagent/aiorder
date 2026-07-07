@@ -1,20 +1,20 @@
 <template>
   <div class="page-container">
-    <h2>My orders</h2>
+    <h2>{{ $t('orders.title') }}</h2>
     <el-tabs v-model="activeStatus" @tab-change="reload">
-      <el-tab-pane label="All" name="" />
-      <el-tab-pane label="Pending payment" name="PENDING_PAYMENT" />
-      <el-tab-pane label="Pending shipment" name="PENDING_SHIPMENT" />
-      <el-tab-pane label="Shipped" name="SHIPPED" />
-      <el-tab-pane label="Completed" name="COMPLETED" />
-      <el-tab-pane label="Cancelled" name="CANCELLED" />
+      <el-tab-pane :label="$t('common.all')" name="" />
+      <el-tab-pane :label="$t('status.PENDING_PAYMENT')" name="PENDING_PAYMENT" />
+      <el-tab-pane :label="$t('status.PENDING_SHIPMENT')" name="PENDING_SHIPMENT" />
+      <el-tab-pane :label="$t('status.SHIPPED')" name="SHIPPED" />
+      <el-tab-pane :label="$t('status.COMPLETED')" name="COMPLETED" />
+      <el-tab-pane :label="$t('status.CANCELLED')" name="CANCELLED" />
     </el-tabs>
 
     <div v-loading="loading">
-      <el-empty v-if="orders.length === 0 && !loading" description="No orders" />
+      <el-empty v-if="orders.length === 0 && !loading" :description="$t('orders.noOrders')" />
       <el-card v-for="order in orders" :key="order.id" class="order-card">
         <div class="order-head">
-          <span class="order-no">Order No. {{ order.orderNo }}</span>
+          <span class="order-no">{{ $t('orders.orderNo') }} {{ order.orderNo }}</span>
           <span class="order-time">{{ formatTime(order.createTime) }}</span>
           <el-tag :type="orderStatusType(order.status)">{{ orderStatusLabel(order.status) }}</el-tag>
         </div>
@@ -31,13 +31,13 @@
         </div>
         <div class="order-foot">
           <span>
-            Total: <span class="price">{{ formatPrice(order.totalAmount) }}</span>
+            {{ $t('common.total') }}: <span class="price">{{ formatPrice(order.totalAmount) }}</span>
           </span>
           <div class="order-actions">
-            <el-button size="small" @click="$router.push(`/orders/${order.id}`)">Details</el-button>
+            <el-button size="small" @click="$router.push(`/orders/${order.id}`)">{{ $t('common.details') }}</el-button>
             <template v-if="order.status === 'PENDING_PAYMENT'">
-              <el-button size="small" type="primary" @click="onPay(order)">Pay now</el-button>
-              <el-button size="small" type="danger" plain @click="onCancel(order)">Cancel</el-button>
+              <el-button size="small" type="primary" @click="onPay(order)">{{ $t('orders.payNow') }}</el-button>
+              <el-button size="small" type="danger" plain @click="onCancel(order)">{{ $t('orders.cancelOrder') }}</el-button>
             </template>
             <el-button
               v-if="order.status === 'SHIPPED'"
@@ -45,7 +45,7 @@
               type="success"
               @click="onConfirm(order)"
             >
-              Confirm receipt
+              {{ $t('orders.confirmReceipt') }}
             </el-button>
             <el-button
               v-if="order.status === 'COMPLETED'"
@@ -54,7 +54,7 @@
               plain
               @click="openReview(order)"
             >
-              Review
+              {{ $t('orders.reviewBtn') }}
             </el-button>
           </div>
         </div>
@@ -78,10 +78,13 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchOrders, payOrder, cancelOrder, confirmOrder } from '../api/order'
 import { formatPrice, formatTime, orderStatusLabel, orderStatusType } from '../utils/format'
 import ReviewDialog from '../components/ReviewDialog.vue'
+
+const { t } = useI18n()
 
 const orders = ref([])
 const total = ref(0)
@@ -117,26 +120,26 @@ function onPage(page) {
 
 async function onPay(order) {
   await ElMessageBox.confirm(
-    `Simulate paying ${formatPrice(order.totalAmount)} for this order?`,
-    'Simulated payment',
-    { type: 'info', confirmButtonText: 'Pay' }
+    t('orders.payConfirm', { amount: formatPrice(order.totalAmount) }),
+    t('orders.payTitle'),
+    { type: 'info', confirmButtonText: t('orders.payAction') }
   )
   await payOrder(order.id)
-  ElMessage.success('Payment successful')
+  ElMessage.success(t('orders.paySuccess'))
   load()
 }
 
 async function onCancel(order) {
-  await ElMessageBox.confirm('Cancel this order? Stock will be restored.', 'Confirm', { type: 'warning' })
+  await ElMessageBox.confirm(t('orders.cancelConfirm'), t('common.confirm'), { type: 'warning' })
   await cancelOrder(order.id)
-  ElMessage.success('Order cancelled')
+  ElMessage.success(t('orders.cancelled'))
   load()
 }
 
 async function onConfirm(order) {
-  await ElMessageBox.confirm('Confirm that you received this order?', 'Confirm receipt', { type: 'info' })
+  await ElMessageBox.confirm(t('orders.receiptConfirm'), t('orders.confirmReceipt'), { type: 'info' })
   await confirmOrder(order.id)
-  ElMessage.success('Order completed')
+  ElMessage.success(t('orders.completed'))
   load()
 }
 

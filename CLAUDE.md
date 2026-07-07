@@ -41,3 +41,12 @@
   served at /upload/** — no external image dependencies.
 - 2026-07-07: Sa-Token session storage is in-memory (default) — restarting the
   backend logs everyone out; acceptable for a course project, avoids Redis.
+- 2026-07-07: Trilingual UI (en/zh/ja) via vue-i18n; catalogs in
+  frontend/src/i18n/locales/ are the single source of truth for UI strings —
+  add keys to ALL THREE files when adding UI text. Backend errors are
+  MessageSource keys (backend/src/main/resources/i18n/messages*.properties)
+  resolved from Accept-Language; BusinessException takes a key + args.
+  Element Plus locale switches via el-config-provider in App.vue.
+- Gotcha: killing the backend with pgrep/pkill -f from this harness matches the
+  wrapper shell's own command line — use bracketed patterns (e.g.
+  "spring-boo[t]:run") and keep kill and start in SEPARATE Bash calls.

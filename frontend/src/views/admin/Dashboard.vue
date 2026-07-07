@@ -11,12 +11,12 @@
 
     <el-row :gutter="16" class="charts-row">
       <el-col :xs="24" :md="10">
-        <el-card header="Orders by status">
+        <el-card :header="$t('admin.dashboard.ordersByStatus')">
           <div ref="statusChartEl" class="chart"></div>
         </el-card>
       </el-col>
       <el-col :xs="24" :md="14">
-        <el-card header="Top selling products">
+        <el-card :header="$t('admin.dashboard.topProducts')">
           <div ref="topChartEl" class="chart"></div>
         </el-card>
       </el-col>
@@ -26,10 +26,12 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import * as echarts from 'echarts'
 import { fetchDashboard } from '../../api/admin'
 import { formatPrice, orderStatusLabel } from '../../utils/format'
 
+const { t } = useI18n()
 const loading = ref(false)
 const stats = ref(null)
 const statusChartEl = ref()
@@ -37,10 +39,10 @@ const topChartEl = ref()
 let charts = []
 
 const cards = computed(() => [
-  { label: 'Total users', value: stats.value?.totalUsers ?? '-' },
-  { label: 'Total products', value: stats.value?.totalProducts ?? '-' },
-  { label: 'Total orders', value: stats.value?.totalOrders ?? '-' },
-  { label: 'Total sales', value: stats.value ? formatPrice(stats.value.totalSales) : '-' }
+  { label: t('admin.dashboard.totalUsers'), value: stats.value?.totalUsers ?? '-' },
+  { label: t('admin.dashboard.totalProducts'), value: stats.value?.totalProducts ?? '-' },
+  { label: t('admin.dashboard.totalOrders'), value: stats.value?.totalOrders ?? '-' },
+  { label: t('admin.dashboard.totalSales'), value: stats.value ? formatPrice(stats.value.totalSales) : '-' }
 ])
 
 function renderCharts() {
