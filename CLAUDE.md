@@ -28,8 +28,12 @@
 - Database: `mariadb mall < database/schema.sql && mariadb mall < database/data.sql`
   (db `mall`, user mall/mall123; start service with `service mariadb start`).
 - E2E API test (53 checks over the whole business workflow):
-  `python3 <scratchpad>/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
+  `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
+- Agent runtime e2e test (41 checks, suites 2-8 of docs/agent/agent-test-plan.md):
+  start `python3 scripts/mock_llm_server.py` (port 9001), then
+  `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
+  mutates data (cart, orders, agent provider/slot config); reseed afterwards.
 
 ## Decision log
 - 2026-07-07: Installed OpenJDK 17 + Maven + Git via apt (LTS versions from Debian
@@ -47,6 +51,15 @@
   MessageSource keys (backend/src/main/resources/i18n/messages*.properties)
   resolved from Accept-Language; BusinessException takes a key + args.
   Element Plus locale switches via el-config-provider in App.vue.
+- 2026-07-07: Agent runtime (docs/agent/*.md is the authoritative design):
+  three admin-configured model slots (ORCHESTRATOR / SAFETY_GUARDIAN /
+  RECOVERY_MANAGER) over one OpenAI-compatible gateway; runs are async on a
+  2-thread executor with buffered SSE (EventSource passes the token as a
+  request parameter, which Sa-Token accepts); every mutation goes through
+  one-time confirm tokens (in-memory, 10-min TTL) executed by
+  AgentActionService via the normal Cart/OrderService. Everything degrades:
+  zero configured models still answers via deterministic keyword search.
+  scripts/mock_llm_server.py scripts every model behavior for tests.
 - Gotcha: killing the backend with pgrep/pkill -f from this harness matches the
   wrapper shell's own command line — use bracketed patterns (e.g.
   "spring-boo[t]:run") and keep kill and start in SEPARATE Bash calls.

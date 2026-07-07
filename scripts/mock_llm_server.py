@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Mock OpenAI-compatible chat/completions server for agent runtime testing.
+
+Stdlib-only. Register it as a provider with base URL http://127.0.0.1:9001/v1
+(see docs/agent/agent-test-plan.md). Responses are scripted, keyed by marker
+strings (MOCK:XXX) in the last real user message:
+
+  (none)        search_products -> final PRODUCT_GRID from tool-result ids
+  MOCK:CHAT     direct answer, no tools
+  MOCK:COMPARE  compare_products(1,2) -> COMPARISON_TABLE
+  MOCK:CART     prepare_add_to_cart(productId=3) -> confirm card
+  MOCK:DENY     prepare_add_to_cart(quantity=6); safety mock denies qty >= 6
+  MOCK:CHECKOUT prepare_checkout(from cart) -> checkout preview
+  MOCK:BADARGS  search_products(maxPrice="cheap") then corrected retry
+  MOCK:BADTOOL  calls misspelled tool "search_product" (repair_tool_selection)
+  MOCK:BADJSON  non-JSON final answer, valid JSON only after strict reprompt
+  MOCK:EMPTY    search that matches nothing (relax_constraints path)
+  MOCK:BOMB     always calls tools (budget-exhaustion path)
+  MOCK:TIMEOUT  sleeps 8s per call (set provider timeout below that)
+
+Safety calls (user content starts with "PROPOSED_ACTION:") return
+{"decision": "DENY"} when the proposed arguments contain "quantity": 6+,
+otherwise ALLOW. Recovery calls ("FAILED_STEP:") pick the first available
+skill. "Reply with the single word OK." / ping support the admin
+connection test.
+"""
+import json
+import re
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT = 9001
+
+
+def completion(content=None, tool_calls=None):
+    msg = {"role": "assistant", "content": content}
+    if tool_calls:
+        msg["tool_calls"] = [
+            {"id": f"call_{i}", "type": "function",
+             "function": {"name": n, "arguments": json.dumps(a)}}
+            for i, (n, a) in enumerate(tool_calls)]
+    return {"id": "chatcmpl-mock", "object": "chat.completion", "model": "mock-1",
+            "choices": [{"index": 0,
+                         "finish_reason": "tool_calls" if tool_calls else "stop",
+                         "message": msg}]}
+
+
+def final(message, components=None):
+    doc = {"message": message}
+    if components:
+        doc["uiPlan"] = {"components": components}
+    return completion(content=json.dumps(doc))
+
+
+def grid(ids):
+    return {"type": "PRODUCT_GRID", "productIds": ids}
+
+
+SUGGEST = {"type": "SUGGESTED_QUESTIONS",
+           "questions": ["Anything cheaper?", "Compare the top two"]}
+
+
+def tool_result_ids(messages):
+    """product ids that appeared in tool-result messages"""
+    ids = []
+    for m in messages:
+        if m.get("role") != "tool":
+            continue
+        try:
+            doc = json.loads(m.get("content") or "{}")
+        except ValueError:
+            continue
+        for p in doc.get("products", []) + doc.get("items", []):
+            for key in ("id", "productId"):
+                if isinstance(p.get(key), int) and p[key] not in ids:
+                    ids.append(p[key])
+        if isinstance(doc.get("product"), dict) and isinstance(doc["product"].get("id"), int):
+            if doc["product"]["id"] not in ids:
+                ids.append(doc["product"]["id"])
+    return ids
+
+
+def last_tool_error(messages):
+    for m in reversed(messages):
+        if m.get("role") == "tool":
+            return '"error"' in (m.get("content") or "")
+    return False
+
+
+def orchestrate(marker, messages):
+    has_tool_result = any(m.get("role") == "tool" for m in messages)
+
+    if marker == "MOCK:CHAT":
+        return final("Hello! Ask me about products, orders or checkout.")
+    if marker == "MOCK:BOMB":
+        return completion(tool_calls=[("search_products", {"keyword": "bomb"})])
+    if marker == "MOCK:TIMEOUT":
+        time.sleep(8)
+        return final("too late")
+    if marker == "MOCK:BADJSON":
+        if not has_tool_result and "Output ONLY the JSON" not in json.dumps(messages[-1]):
+            return completion(content="Sure! Here are great picks (not JSON at all)")
+        return final("Recovered: here is the JSON you asked for.", [SUGGEST])
+
+    if not has_tool_result:
+        first = {
+            "MOCK:COMPARE": ("compare_products", {"productIds": [1, 2]}),
+            "MOCK:CART": ("prepare_add_to_cart", {"productId": 3, "quantity": 1}),
+            "MOCK:DENY": ("prepare_add_to_cart", {"productId": 3, "quantity": 6}),
+            "MOCK:CHECKOUT": ("prepare_checkout", {}),
+            "MOCK:BADARGS": ("search_products", {"keyword": "earbuds",
+                                                 "maxPrice": "cheap"}),
+            "MOCK:BADTOOL": ("search_product", {"keyword": "earbuds"}),
+            "MOCK:EMPTY": ("search_products", {"keyword": "zzzznothingzzz",
+                                               "maxPrice": 1}),
+            "MOCK:FOREIGN": ("get_order_status", {"orderId": 1}),
+        }.get(marker, ("search_products", {"keyword": "earbuds", "maxPrice": 500}))
+        return completion(tool_calls=[first])
+
+    if marker == "MOCK:BADARGS" and last_tool_error(messages):
+        return completion(tool_calls=[("search_products",
+                                       {"keyword": "earbuds", "maxPrice": 500})])
+    if marker == "MOCK:DENY" and last_tool_error(messages):
+        return final("Sorry, that action was blocked by the safety policy.")
+    if marker in ("MOCK:CART", "MOCK:CHECKOUT"):
+        return final("Please confirm the prepared action below.", [SUGGEST])
+    if marker == "MOCK:COMPARE":
+        return final("Here is a side-by-side comparison.",
+                     [{"type": "COMPARISON_TABLE", "productIds": [1, 2],
+                       "dimensions": ["price", "stock"]}, SUGGEST])
+    if marker == "MOCK:EMPTY":
+        return final("I could not find matching products, even after relaxing "
+                     "the filters. Try different keywords.", [SUGGEST])
+    if marker == "MOCK:FOREIGN":
+        return final("I could not find that order in your account.")
+
+    ids = tool_result_ids(messages)
+    return final("Here are some options that match your request.",
+                 [grid(ids[:6]), SUGGEST] if ids else [SUGGEST])
+
+
+def respond(body):
+    messages = body.get("messages", [])
+    users = [m for m in messages if m.get("role") == "user"]
+    last_user = (users[-1].get("content") or "") if users else ""
+
+    # admin connection test
+    if "Reply with the single word OK." in last_user:
+        return completion(content="OK")
+    if "Call the ping tool now." in last_user:
+        return completion(tool_calls=[("ping", {})])
+
+    # safety guardian
+    if last_user.startswith("PROPOSED_ACTION:"):
+        qty = re.search(r'"quantity"\s*:\s*(\d+)', last_user)
+        if qty and int(qty.group(1)) >= 6:
+            return completion(content=json.dumps(
+                {"decision": "DENY", "reasonCode": "MOCK_QUANTITY_LIMIT"}))
+        return completion(content=json.dumps(
+            {"decision": "ALLOW", "reasonCode": "MOCK_OK"}))
+
+    # recovery manager
+    if last_user.startswith("FAILED_STEP:"):
+        skills = re.search(r'"availableSkills"\s*:\s*\[\s*"([^"]+)"', last_user)
+        skill = skills.group(1) if skills else "ask_clarification"
+        return completion(content=json.dumps({"skill": skill}))
+
+    # orchestrator: marker comes from any user message in the conversation
+    marker = None
+    for m in users:
+        found = re.search(r"MOCK:[A-Z]+", m.get("content") or "")
+        if found:
+            marker = found.group(0)
+    return orchestrate(marker, messages)
+
+
+class Handler(BaseHTTPRequestHandler):
+
+    def do_POST(self):
+        if not self.path.endswith("/chat/completions"):
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            body = json.loads(self.rfile.read(length))
+            payload = respond(body)
+        except Exception as e:  # noqa: BLE001 - always answer, this is a mock
+            payload = completion(content=f"mock error: {e}")
+        data = json.dumps(payload).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, fmt, *args):  # quiet
+        pass
+
+
+if __name__ == "__main__":
+    print(f"mock LLM server on http://127.0.0.1:{PORT}/v1/chat/completions")
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
