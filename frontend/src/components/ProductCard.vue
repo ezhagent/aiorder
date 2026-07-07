@@ -1,0 +1,56 @@
+<template>
+  <el-card class="product-card" shadow="hover" @click="$router.push(`/products/${product.id}`)">
+    <img :src="product.image" :alt="product.name" class="product-img" />
+    <div class="product-name">{{ product.name }}</div>
+    <div class="product-subtitle">{{ product.subtitle }}</div>
+    <div class="product-bottom">
+      <span class="price">{{ formatPrice(product.price) }}</span>
+      <span class="sales">{{ product.sales }} sold</span>
+    </div>
+  </el-card>
+</template>
+
+<script setup>
+import { formatPrice } from '../utils/format'
+
+defineProps({ product: { type: Object, required: true } })
+</script>
+
+<style scoped>
+.product-card {
+  cursor: pointer;
+}
+.product-img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 4px;
+  display: block;
+}
+.product-name {
+  margin-top: 10px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.product-subtitle {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+  height: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.product-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 8px;
+}
+.sales {
+  font-size: 12px;
+  color: #909399;
+}
+</style>

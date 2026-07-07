@@ -1,0 +1,173 @@
+<template>
+  <div class="page-container" v-loading="loading">
+    <el-card v-if="product">
+      <el-row :gutter="30">
+        <el-col :xs="24" :sm="10">
+          <img :src="product.image" :alt="product.name" class="detail-img" />
+        </el-col>
+        <el-col :xs="24" :sm="14">
+          <h2 class="detail-name">{{ product.name }}</h2>
+          <p class="detail-subtitle">{{ product.subtitle }}</p>
+          <div class="detail-price price">{{ formatPrice(product.price) }}</div>
+          <div class="detail-meta">
+            <span>Stock: {{ product.stock }}</span>
+            <el-divider direction="vertical" />
+            <span>{{ product.sales }} sold</span>
+          </div>
+          <div class="detail-buy">
+            <span>Quantity:</span>
+            <el-input-number v-model="quantity" :min="1" :max="Math.max(product.stock, 1)" />
+            <el-button
+              type="primary"
+              size="large"
+              :icon="ShoppingCart"
+              :disabled="product.stock === 0"
+              @click="onAddToCart"
+            >
+              {{ product.stock === 0 ? 'Out of stock' : 'Add to cart' }}
+            </el-button>
+          </div>
+        </el-col>
+      </el-row>
+
+      <el-tabs class="detail-tabs">
+        <el-tab-pane label="Description">
+          <p class="description">{{ product.description || 'No description.' }}</p>
+        </el-tab-pane>
+        <el-tab-pane :label="`Reviews (${reviewTotal})`">
+          <el-empty v-if="reviews.length === 0" description="No reviews yet" />
+          <div v-for="r in reviews" :key="r.id" class="review-item">
+            <div class="review-head">
+              <el-avatar :size="28">{{ (r.nickname || '?')[0] }}</el-avatar>
+              <span class="review-nick">{{ r.nickname }}</span>
+              <el-rate :model-value="r.rating" disabled size="small" />
+              <span class="review-time">{{ formatTime(r.createTime) }}</span>
+            </div>
+            <p class="review-content">{{ r.content }}</p>
+          </div>
+          <div class="pagination-row" v-if="reviewTotal > reviewQuery.size">
+            <el-pagination
+              layout="prev, pager, next"
+              :total="reviewTotal"
+              :page-size="reviewQuery.size"
+              :current-page="reviewQuery.page"
+              @current-change="onReviewPage"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
+    </el-card>
+  </div>
+</template>
+
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { ShoppingCart } from '@element-plus/icons-vue'
+import { fetchProduct, fetchProductReviews } from '../api/product'
+import { addToCart } from '../api/cart'
+import { useAuthStore } from '../stores/auth'
+import { formatPrice, formatTime } from '../utils/format'
+
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const product = ref(null)
+const quantity = ref(1)
+const loading = ref(false)
+const reviews = ref([])
+const reviewTotal = ref(0)
+const reviewQuery = reactive({ page: 1, size: 10 })
+
+async function loadReviews() {
+  const data = await fetchProductReviews(route.params.id, reviewQuery)
+  reviews.value = data.records
+  reviewTotal.value = data.total
+}
+
+function onReviewPage(page) {
+  reviewQuery.page = page
+  loadReviews()
+}
+
+async function onAddToCart() {
+  if (!auth.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  await addToCart(product.value.id, quantity.value)
+  ElMessage.success('Added to cart')
+}
+
+onMounted(async () => {
+  loading.value = true
+  try {
+    product.value = await fetchProduct(route.params.id)
+    await loadReviews()
+  } finally {
+    loading.value = false
+  }
+})
+</script>
+
+<style scoped>
+.detail-img {
+  width: 100%;
+  border-radius: 8px;
+}
+.detail-name {
+  margin: 0 0 6px;
+}
+.detail-subtitle {
+  color: #909399;
+  margin: 0 0 16px;
+}
+.detail-price {
+  font-size: 30px;
+}
+.detail-meta {
+  color: #909399;
+  font-size: 13px;
+  margin: 12px 0 24px;
+}
+.detail-buy {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.detail-tabs {
+  margin-top: 26px;
+}
+.description {
+  line-height: 1.8;
+  color: #606266;
+}
+.review-item {
+  padding: 14px 0;
+  border-bottom: 1px solid #f0f2f5;
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.review-nick {
+  font-weight: 600;
+}
+.review-time {
+  margin-left: auto;
+  color: #c0c4cc;
+  font-size: 12px;
+}
+.review-content {
+  margin: 8px 0 0 38px;
+  color: #606266;
+}
+.pagination-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 14px;
+}
+</style>

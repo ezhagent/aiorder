@@ -19,11 +19,25 @@
 - A RunPod server can be provided by the owner if this VM ever becomes insufficient.
 
 ## Build & run
-- Stack: Spring Boot 3.3 (Java 17), Maven. Skeleton lives at the repo root.
-- Build: `mvn -DskipTests package` → `target/web-order-0.0.1-SNAPSHOT.jar`
-- Run: `java -jar target/web-order-0.0.1-SNAPSHOT.jar` (port 8080)
-- Smoke check: `curl http://localhost:8080/health` → `{"status":"up"}`
+- Project: online shopping mall, frontend-backend separated. See README.md for the
+  full setup and testing guide (test accounts: admin/admin123, user/user123).
+- Backend (Spring Boot 3.3 + MyBatis-Plus + Sa-Token, port 8080):
+  `cd backend && mvn spring-boot:run` — run from backend/ so ./upload images serve.
+- Frontend (Vue 3 + Vite + Element Plus, port 5173):
+  `cd frontend && npm run dev` (proxies /api and /upload to :8080).
+- Database: `mariadb mall < database/schema.sql && mariadb mall < database/data.sql`
+  (db `mall`, user mall/mall123; start service with `service mariadb start`).
+- E2E API test (53 checks over the whole business workflow):
+  `python3 <scratchpad>/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
+  because it mutates data.
 
 ## Decision log
 - 2026-07-07: Installed OpenJDK 17 + Maven + Git via apt (LTS versions from Debian
   repos, no manual downloads to manage).
+- 2026-07-07: Used MariaDB 10.11 from Debian repos instead of Oracle MySQL 8 —
+  drop-in compatible (verified with mysql-connector-j and the jdbc:mysql:// URL),
+  and Oracle packages (~600MB) do not fit this disk. README documents both.
+- 2026-07-07: Product images are local SVG placeholders under backend/upload/,
+  served at /upload/** — no external image dependencies.
+- 2026-07-07: Sa-Token session storage is in-memory (default) — restarting the
+  backend logs everyone out; acceptable for a course project, avoids Redis.
