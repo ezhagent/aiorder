@@ -49,3 +49,6 @@ springdoc:
 mall:
   # directory for uploaded product images, relative to the backend working directory
   upload-dir: upload
+  agent:
+    # AES-GCM master key for provider API keys; set AGENT_MASTER_KEY in production
+    master-key: ${AGENT_MASTER_KEY:}
