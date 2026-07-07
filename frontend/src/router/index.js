@@ -8,7 +8,9 @@ const routes = [
     path: '/',
     component: () => import('../layouts/MallLayout.vue'),
     children: [
-      { path: '', component: () => import('../views/Home.vue') },
+      // AI-first entry point; classic browsing stays at /browse and /products
+      { path: '', component: () => import('../views/AiHome.vue') },
+      { path: 'browse', component: () => import('../views/Home.vue') },
       { path: 'products', component: () => import('../views/ProductList.vue') },
       { path: 'products/:id', component: () => import('../views/ProductDetail.vue') },
       { path: 'cart', component: () => import('../views/Cart.vue'), meta: { requiresAuth: true } },
@@ -30,7 +32,9 @@ const routes = [
       { path: 'products', component: () => import('../views/admin/Products.vue') },
       { path: 'orders', component: () => import('../views/admin/OrdersAdmin.vue') },
       { path: 'users', component: () => import('../views/admin/Users.vue') },
-      { path: 'reviews', component: () => import('../views/admin/Reviews.vue') }
+      { path: 'reviews', component: () => import('../views/admin/Reviews.vue') },
+      { path: 'agent', component: () => import('../views/admin/AgentSettings.vue') },
+      { path: 'agent/traces', component: () => import('../views/admin/AgentTraces.vue') }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

@@ -27,3 +27,23 @@ export const adminUpdateUserStatus = (id, status) => request.put(`/api/admin/use
 // reviews
 export const adminFetchReviews = (params) => request.get('/api/admin/reviews', { params })
 export const adminDeleteReview = (id) => request.delete(`/api/admin/reviews/${id}`)
+
+// agent settings
+export const agentFetchProviders = () => request.get('/api/admin/agent/providers')
+export const agentCreateProvider = (data) => request.post('/api/admin/agent/providers', data)
+export const agentUpdateProvider = (id, data) => request.put(`/api/admin/agent/providers/${id}`, data)
+export const agentDeleteProvider = (id) => request.delete(`/api/admin/agent/providers/${id}`)
+export const agentTestProvider = (id, modelName) =>
+  request.post(`/api/admin/agent/providers/${id}/test`, { modelName })
+export const agentFetchSlots = () => request.get('/api/admin/agent/model-slots')
+export const agentUpdateSlot = (slot, data) => request.put(`/api/admin/agent/model-slots/${slot}`, data)
+export const agentFetchPrompts = () => request.get('/api/admin/agent/prompts')
+export const agentCreatePrompt = (data) => request.post('/api/admin/agent/prompts', data)
+export const agentUpdatePrompt = (id, data) => request.put(`/api/admin/agent/prompts/${id}`, data)
+export const agentFetchFewshots = (promptTemplateId) =>
+  request.get('/api/admin/agent/fewshots', { params: { promptTemplateId } })
+export const agentCreateFewshot = (data) => request.post('/api/admin/agent/fewshots', data)
+export const agentUpdateFewshot = (id, data) => request.put(`/api/admin/agent/fewshots/${id}`, data)
+export const agentDeleteFewshot = (id) => request.delete(`/api/admin/agent/fewshots/${id}`)
+export const agentFetchRecoverySkills = () => request.get('/api/admin/agent/recovery-skills')
+export const agentFetchTraces = (params) => request.get('/api/admin/agent/traces', { params })

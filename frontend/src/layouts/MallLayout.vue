@@ -20,6 +20,10 @@
         </el-input>
 
         <nav class="header-nav">
+          <router-link to="/">
+            <el-icon><ChatDotRound /></el-icon>
+            {{ $t('nav.assistant') }}
+          </router-link>
           <router-link to="/products">{{ $t('nav.products') }}</router-link>
           <router-link to="/cart">
             <el-icon><ShoppingCart /></el-icon>

@@ -30,6 +30,14 @@
           <el-icon><ChatDotRound /></el-icon>
           <span>{{ $t('admin.menu.reviews') }}</span>
         </el-menu-item>
+        <el-menu-item index="/admin/agent">
+          <el-icon><Setting /></el-icon>
+          <span>{{ $t('admin.menu.agent') }}</span>
+        </el-menu-item>
+        <el-menu-item index="/admin/agent/traces">
+          <el-icon><View /></el-icon>
+          <span>{{ $t('admin.menu.agentTraces') }}</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 

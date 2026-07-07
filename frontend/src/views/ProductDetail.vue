@@ -26,6 +26,9 @@
             >
               {{ product.stock === 0 ? $t('product.outOfStock') : $t('product.addToCart') }}
             </el-button>
+            <el-button size="large" :icon="ChatDotRound" @click="onAddToAgent">
+              {{ $t('agent.addToAgent') }}
+            </el-button>
           </div>
         </el-col>
       </el-row>
@@ -65,9 +68,10 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { ShoppingCart } from '@element-plus/icons-vue'
+import { ChatDotRound, ShoppingCart } from '@element-plus/icons-vue'
 import { fetchProduct, fetchProductReviews } from '../api/product'
 import { addToCart } from '../api/cart'
+import { useAgentStore } from '../stores/agent'
 import { useAuthStore } from '../stores/auth'
 import { formatPrice, formatTime } from '../utils/format'
 
@@ -101,6 +105,15 @@ async function onAddToCart() {
   }
   await addToCart(product.value.id, quantity.value)
   ElMessage.success(t('product.addedToCart'))
+}
+
+async function onAddToAgent() {
+  if (!auth.isLoggedIn) {
+    router.push({ path: '/login', query: { redirect: route.fullPath } })
+    return
+  }
+  await useAgentStore().addToContext(product.value.id, 'detail')
+  ElMessage.success(t('agent.addedToAgent'))
 }
 
 onMounted(async () => {
