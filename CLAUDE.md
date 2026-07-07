@@ -19,7 +19,10 @@
 - A RunPod server can be provided by the owner if this VM ever becomes insufficient.
 
 ## Build & run
-- (To be filled in once the project skeleton exists.)
+- Stack: Spring Boot 3.3 (Java 17), Maven. Skeleton lives at the repo root.
+- Build: `mvn -DskipTests package` → `target/web-order-0.0.1-SNAPSHOT.jar`
+- Run: `java -jar target/web-order-0.0.1-SNAPSHOT.jar` (port 8080)
+- Smoke check: `curl http://localhost:8080/health` → `{"status":"up"}`
 
 ## Decision log
 - 2026-07-07: Installed OpenJDK 17 + Maven + Git via apt (LTS versions from Debian
