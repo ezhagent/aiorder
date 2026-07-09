@@ -37,4 +37,12 @@ public interface AgentSessionService {
     void removeContextProduct(Long userId, Long sessionId, Long productId);
 
     void pinContextProduct(Long userId, Long sessionId, Long productId, boolean pinned);
+
+    /**
+     * Called when a pending action settles (confirmed/denied/cancelled):
+     * removes it from the pack's pending list and records the outcome so the
+     * orchestrator sees it on the next turn. Best-effort — never throws.
+     */
+    void settlePendingAction(Long userId, Long sessionId, String token,
+                             Map<String, Object> outcome);
 }

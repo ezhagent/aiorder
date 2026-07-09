@@ -65,13 +65,19 @@ public class AgentRun {
         entry.put("seq", events.size());
         entry.put("event", event);
         entry.put("data", data);
+        boolean terminalEvent = "RUN_COMPLETED".equals(event) || "RUN_FAILED".equals(event);
+        if (terminalEvent) {
+            // set BEFORE sending: a client that reacts instantly to the
+            // terminal event (new message on the same session) must already
+            // see isTerminal() == true, or it gets a spurious 409
+            terminal = true;
+            finishedAt = Instant.now();
+        }
         events.add(entry);
         for (SseEmitter emitter : emitters) {
             send(emitter, entry);
         }
-        if ("RUN_COMPLETED".equals(event) || "RUN_FAILED".equals(event)) {
-            terminal = true;
-            finishedAt = Instant.now();
+        if (terminalEvent) {
             for (SseEmitter emitter : emitters) {
                 emitter.complete();
             }

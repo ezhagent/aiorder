@@ -5,6 +5,7 @@ import com.example.weborder.agent.gateway.ChatResult;
 import com.example.weborder.agent.gateway.ModelGateway;
 import com.example.weborder.agent.gateway.ModelGatewayException;
 import com.example.weborder.agent.tool.RiskLevel;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import java.util.List;
@@ -49,33 +50,73 @@ public class SafetyPolicyEngine {
                     "SAFETY_UNAVAILABLE", false);
         }
         try {
-            var slot = resolved.get();
-            String system = promptManager.render(slot.template(), java.util.Map.of(), List.of());
             ObjectNode proposal = mapper.createObjectNode();
             proposal.put("tool", toolName);
             proposal.set("arguments", args);
             proposal.put("riskLevel", riskLevel.name());
             proposal.put("userId", run.getUserId());
-            ChatResult result = gateway.chat(slot.provider(), slot.slot(), null,
-                    List.of(ChatMessage.system(system),
-                            ChatMessage.user("PROPOSED_ACTION: " + proposal)), true);
+            SafetyDecision decision = consult(resolved.get(),
+                    "PROPOSED_ACTION: " + proposal, riskLevel);
             run.getModelCalls().incrementAndGet();
-            ObjectNode verdict = jsonSupport.extractObject(result.getContent());
-            if (verdict == null) {
-                return new SafetyDecision("REQUIRE_CONFIRMATION", riskLevel,
-                        "SAFETY_BAD_OUTPUT", true);
-            }
-            String decision = verdict.path("decision").asText("REQUIRE_CONFIRMATION");
-            String reason = verdict.path("reasonCode").asText("SAFETY_REVIEW");
-            if ("DENY".equals(decision)) {
-                return new SafetyDecision("DENY", riskLevel, reason, true);
-            }
-            // ALLOW from the model cannot downgrade a MEDIUM/HIGH action
-            return new SafetyDecision("REQUIRE_CONFIRMATION", riskLevel, reason, true);
+            return decision;
         } catch (ModelGatewayException e) {
             log.warn("safety model unavailable, failing closed: {}", e.getMessage());
             return new SafetyDecision("REQUIRE_CONFIRMATION", riskLevel,
                     "SAFETY_UNAVAILABLE", false);
         }
+    }
+
+    /**
+     * Second safety pass, run OUTSIDE the model loop at the moment the user
+     * confirms a prepared action (possibly with an adjusted product selection).
+     * The mandatory human confirmation has already happened, so the model can
+     * only escalate to DENY; if it is unavailable the deterministic
+     * re-validation in the business service remains the authority.
+     */
+    public SafetyDecision reviewConfirmation(Long userId, String action, JsonNode payload,
+                                             RiskLevel riskLevel) {
+        var resolved = slotResolver.resolve("SAFETY_GUARDIAN");
+        if (resolved.isEmpty()) {
+            return new SafetyDecision("ALLOW", riskLevel, "SAFETY_UNAVAILABLE", false);
+        }
+        try {
+            ObjectNode proposal = mapper.createObjectNode();
+            proposal.put("action", action);
+            proposal.set("payload", payload);
+            proposal.put("riskLevel", riskLevel.name());
+            proposal.put("userId", userId);
+            proposal.put("userConfirmed", true);
+            SafetyDecision decision = consult(resolved.get(),
+                    "CONFIRM_ACTION: " + proposal, riskLevel);
+            if (decision.denied()) {
+                return decision;
+            }
+            return new SafetyDecision("ALLOW", riskLevel, decision.reasonCode(),
+                    decision.modelConsulted());
+        } catch (ModelGatewayException e) {
+            log.warn("safety model unavailable at confirm time, proceeding on "
+                    + "deterministic validation: {}", e.getMessage());
+            return new SafetyDecision("ALLOW", riskLevel, "SAFETY_UNAVAILABLE", false);
+        }
+    }
+
+    /** one model consultation; DENY wins, anything else keeps the confirmation */
+    private SafetyDecision consult(ModelSlotResolver.ResolvedSlot slot, String message,
+                                   RiskLevel riskLevel) {
+        String system = promptManager.render(slot.template(), java.util.Map.of(), List.of());
+        ChatResult result = gateway.chat(slot.provider(), slot.slot(), null,
+                List.of(ChatMessage.system(system), ChatMessage.user(message)), true);
+        ObjectNode verdict = jsonSupport.extractObject(result.getContent());
+        if (verdict == null) {
+            return new SafetyDecision("REQUIRE_CONFIRMATION", riskLevel,
+                    "SAFETY_BAD_OUTPUT", true);
+        }
+        String decision = verdict.path("decision").asText("REQUIRE_CONFIRMATION");
+        String reason = verdict.path("reasonCode").asText("SAFETY_REVIEW");
+        if ("DENY".equals(decision)) {
+            return new SafetyDecision("DENY", riskLevel, reason, true);
+        }
+        // ALLOW from the model cannot downgrade a MEDIUM/HIGH action
+        return new SafetyDecision("REQUIRE_CONFIRMATION", riskLevel, reason, true);
     }
 }

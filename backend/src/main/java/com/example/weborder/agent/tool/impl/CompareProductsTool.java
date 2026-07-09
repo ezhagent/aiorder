@@ -31,7 +31,8 @@ public class CompareProductsTool implements AgentTool {
     @Override
     public String description() {
         return "Compare 2 to 6 products by id. Returns structured cells for "
-                + "price/stock/sales/rating/category plus a short spec text per product.";
+                + "price/stock/sales/rating/category plus every specification row "
+                + "(CPU, RAM, weight, ...) stored for these products.";
     }
 
     @Override
@@ -60,16 +61,27 @@ public class CompareProductsTool implements AgentTool {
         List<Long> requested = new ArrayList<>();
         args.get("productIds").forEach(n -> requested.add(n.asLong()));
         List<Product> products = support.onSaleByIds(requested);
-        Map<Long, Double> ratings = support.ratings(products.stream().map(Product::getId).toList());
+        List<Long> foundIds = products.stream().map(Product::getId).toList();
+        Map<Long, Double> ratings = support.ratings(foundIds);
+        Map<Long, Map<String, String>> specs = support.specs(foundIds);
 
-        List<String> dimensions = new ArrayList<>(DEFAULT_DIMENSIONS);
+        // rows: the DB-column dimensions, then every spec name any product has
+        // (in stored order); an explicit dimensions arg keeps only matching
+        // spec rows plus the requested base dimensions
+        List<String> requestedDims = new ArrayList<>();
         if (args.has("dimensions")) {
-            args.get("dimensions").forEach(d -> {
-                String dim = d.asText().toLowerCase();
-                if (!dimensions.contains(dim)) {
-                    dimensions.add(dim);
+            args.get("dimensions").forEach(d -> requestedDims.add(d.asText().toLowerCase()));
+        }
+        List<String> dimensions = new ArrayList<>(DEFAULT_DIMENSIONS);
+        for (Map<String, String> productSpecs : specs.values()) {
+            for (String specName : productSpecs.keySet()) {
+                boolean wanted = requestedDims.isEmpty() || requestedDims.stream()
+                        .anyMatch(r -> specName.toLowerCase().contains(r)
+                                || r.contains(specName.toLowerCase()));
+                if (wanted && !dimensions.contains(specName)) {
+                    dimensions.add(specName);
                 }
-            });
+            }
         }
 
         ObjectNode result = support.getMapper().createObjectNode();
@@ -89,9 +101,12 @@ public class CompareProductsTool implements AgentTool {
                 row.put("rating", Math.round(rating * 10) / 10.0);
             }
             row.put("category", support.brief(p).path("categoryName").asText(null));
-            // qualitative dimensions (ports, weight, ...) are answered from these texts
-            row.put("spec", p.getSubtitle());
-            row.put("descriptionExcerpt", ToolSupport.truncate(p.getDescription(), 160));
+            specs.getOrDefault(p.getId(), Map.of())
+                    .forEach((name, value) -> {
+                        if (dimensions.contains(name)) {
+                            row.put(name, value);
+                        }
+                    });
         }
         ArrayNode missing = result.putArray("missingIds");
         requested.stream()

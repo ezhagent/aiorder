@@ -7,6 +7,7 @@ import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,9 +23,16 @@ public class AgentActionController {
 
     private final AgentActionService actionService;
 
+    /** body optional: {"selectedProductIds":[…]} narrows the prepared items */
     @PostMapping("/{token}/confirm")
-    public Result<Map<String, Object>> confirm(@PathVariable String token) {
-        return Result.success(actionService.confirm(StpUtil.getLoginIdAsLong(), token));
+    public Result<Map<String, Object>> confirm(@PathVariable String token,
+                                               @RequestBody(required = false)
+                                               ConfirmBody body) {
+        return Result.success(actionService.confirm(StpUtil.getLoginIdAsLong(), token,
+                body == null ? null : body.selectedProductIds()));
+    }
+
+    public record ConfirmBody(java.util.List<Long> selectedProductIds) {
     }
 
     @PostMapping("/{token}/cancel")

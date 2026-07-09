@@ -34,5 +34,13 @@ public class ContextPack {
     /** last hydratable UI plan, for state rebuild after reload */
     private JsonNode lastUiPlan;
 
+    /**
+     * Full confirm-card components (token, action, items…) still awaiting the
+     * user's click. Carried across turns so cards persist in the UI and the
+     * orchestrator knows a confirmation is outstanding.
+     */
     private List<Map<String, Object>> pendingActions = new ArrayList<>();
+
+    /** last few settled actions (confirmed/denied/cancelled), newest last */
+    private List<Map<String, Object>> recentActionOutcomes = new ArrayList<>();
 }

@@ -114,12 +114,14 @@ public class PrepareCheckoutTool implements AgentTool {
             ObjectNode line = support.brief(product);
             line.put("quantity", entry.getValue());
             line.put("subtotal", subtotal.doubleValue());
+            line.put("selected", true); // user can untick lines on the preview card
             lines.add(line);
         }
 
         Address address = defaultAddress(ctx.getUserId());
         ObjectNode result = support.getMapper().createObjectNode();
         result.put("type", "CHECKOUT_PREVIEW");
+        result.put("action", "CREATE_ORDER");
         ArrayNode itemArr = result.putArray("items");
         lines.forEach(itemArr::add);
         result.put("totalAmount", total.doubleValue());

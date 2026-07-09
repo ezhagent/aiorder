@@ -70,6 +70,7 @@ public class AgentOrchestrator {
     private final UiProtocolAssembler uiAssembler;
     private final AgentSessionService sessionService;
     private final AgentRunRegistry runRegistry;
+    private final ActionTokenService actionTokens;
     private final JsonSupport jsonSupport;
     private final MessageSource messageSource;
     private final ProductMapper productMapper;
@@ -121,6 +122,7 @@ public class AgentOrchestrator {
         List<ObjectNode> toolSchemas = toolRegistry.openAiSchemas();
 
         ChatResult result;
+        Map<String, Integer> callCounts = new LinkedHashMap<>();
         while (true) {
             run.checkBudget();
             run.emit("MODEL_THINKING", status("agent.status.thinking", run));
@@ -136,7 +138,18 @@ public class AgentOrchestrator {
                 run.getToolCalls().incrementAndGet();
                 run.emit("TOOL_PROPOSED", Map.of("tool", call.getName(),
                         "status", msg("agent.status.searching", run)));
-                String toolResult = executeGated(run, ctx, call, seenIds);
+                // loop breaker: a model stuck re-issuing the same call gets an
+                // explicit error result instead of burning the whole budget
+                String callKey = call.getName() + "|" + call.getArgumentsJson();
+                int repeats = callCounts.merge(callKey, 1, Integer::sum);
+                String toolResult;
+                if (repeats > 2) {
+                    toolResult = errorJson("this exact tool call already ran " + (repeats - 1)
+                            + " times in this run; use the results you already have "
+                            + "or give your final answer now");
+                } else {
+                    toolResult = executeGated(run, ctx, call, seenIds);
+                }
                 messages.add(ChatMessage.tool(call.getId(), toolResult));
             }
         }
@@ -198,20 +211,45 @@ public class AgentOrchestrator {
         ArrayNode components = uiAssembler.hydrate(uiPlan, allowed,
                 run.getActionResults(), ctx);
 
+        // pending confirmations: a fresh proposal supersedes (cancels) older
+        // pending ones of the same action; the rest carry forward so the user
+        // can keep talking and confirm later
+        Set<String> newActions = new HashSet<>();
+        for (JsonNode a : run.getActionResults()) {
+            if (a.hasNonNull("token")) {
+                newActions.add(a.path("action").asText(a.path("type").asText()));
+            }
+        }
+        List<Map<String, Object>> pendingComponents = new ArrayList<>();
+        for (Map<String, Object> prev : pack.getPendingActions()) {
+            String token = (String) prev.get("token");
+            String action = String.valueOf(prev.getOrDefault("action", prev.get("type")));
+            if (newActions.contains(action)) {
+                try {
+                    actionTokens.cancel(token, run.getUserId());
+                } catch (Exception ignored) {
+                    // token already gone — nothing to cancel
+                }
+                continue;
+            }
+            if (actionTokens.isActive(token)) {
+                pendingComponents.add(prev);
+                components.add(mapper.<JsonNode>valueToTree(prev)); // keep card visible
+            }
+        }
+        for (JsonNode a : run.getActionResults()) {
+            if (a.hasNonNull("token")) {
+                pendingComponents.add(mapper.convertValue(a, Map.class));
+            }
+        }
+
         // candidates follow what is actually displayed
         List<Long> displayed = collectDisplayedIds(components);
         if (!displayed.isEmpty()) {
             pack.setCandidateProductIds(displayed);
         }
         pack.setLastUiPlan(uiPlan.isObject() ? uiPlan : null);
-        pack.setPendingActions(run.getActionResults().stream()
-                .filter(a -> a.hasNonNull("token"))
-                .map(a -> {
-                    Map<String, Object> entry = new LinkedHashMap<String, Object>();
-                    entry.put("token", a.get("token").asText());
-                    entry.put("action", a.path("action").asText(a.path("type").asText()));
-                    return entry;
-                }).toList());
+        pack.setPendingActions(pendingComponents);
         pack.setResponseLanguage(parsed.path("responseLanguage")
                 .asText(run.getResponseLanguage()));
 
@@ -322,7 +360,10 @@ public class AgentOrchestrator {
                 result = tool.execute(ctx, args);
             }
             collectResultIds(result, seenIds);
-            if (result.hasNonNull("token")) {
+            // confirm cards and previews (incl. tokenless ones like a missing
+            // address) render as workspace components
+            String type = result.path("type").asText("");
+            if ("ACTION_CONFIRM".equals(type) || "CHECKOUT_PREVIEW".equals(type)) {
                 run.getActionResults().add(result);
             }
             trace(run, TraceService.Step.builder()
@@ -420,6 +461,29 @@ public class AgentOrchestrator {
         node.set("rejectedProductIds", mapper.valueToTree(pack.getRejectedProductIds()));
         if (StringUtils.hasText(pack.getSessionSummary())) {
             node.put("sessionSummary", pack.getSessionSummary());
+        }
+        // outstanding confirm cards, compact: the model must know a
+        // confirmation is pending so it can adjust it (a new prepare call
+        // supersedes) instead of claiming the action happened
+        if (!pack.getPendingActions().isEmpty()) {
+            ArrayNode pending = node.putArray("pendingConfirmations");
+            for (Map<String, Object> component : pack.getPendingActions()) {
+                ObjectNode entry = pending.addObject();
+                entry.put("action", String.valueOf(
+                        component.getOrDefault("action", component.get("type"))));
+                JsonNode items = mapper.valueToTree(component.get("items"));
+                ArrayNode compact = entry.putArray("items");
+                for (JsonNode item : items) {
+                    ObjectNode line = compact.addObject();
+                    line.put("productId", item.path("id").asLong(item.path("productId").asLong()));
+                    line.put("name", item.path("name").asText(null));
+                    line.put("quantity", item.path("quantity").asInt(1));
+                }
+            }
+        }
+        if (!pack.getRecentActionOutcomes().isEmpty()) {
+            node.set("recentActionOutcomes",
+                    mapper.valueToTree(pack.getRecentActionOutcomes()));
         }
         return node.toString();
     }

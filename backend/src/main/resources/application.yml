@@ -52,3 +52,6 @@ mall:
   agent:
     # AES-GCM master key for provider API keys; set AGENT_MASTER_KEY in production
     master-key: ${AGENT_MASTER_KEY:}
+    # audit & recovery agent sweep cadence
+    audit-initial-delay-ms: 120000
+    audit-interval-ms: 300000

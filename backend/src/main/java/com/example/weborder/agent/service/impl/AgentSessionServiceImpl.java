@@ -1,6 +1,7 @@
 package com.example.weborder.agent.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.example.weborder.agent.runtime.ActionTokenService;
 import com.example.weborder.agent.runtime.ContextPack;
 import com.example.weborder.agent.runtime.UiProtocolAssembler;
 import com.example.weborder.agent.service.AgentSessionService;
@@ -36,6 +37,7 @@ public class AgentSessionServiceImpl implements AgentSessionService {
     private final AgentContextProductMapper contextProductMapper;
     private final ProductMapper productMapper;
     private final UiProtocolAssembler uiAssembler;
+    private final ActionTokenService actionTokens;
     private final ObjectMapper mapper;
 
     @Override
@@ -146,13 +148,25 @@ public class AgentSessionServiceImpl implements AgentSessionService {
         state.put("rejectedProductIds", pack.getRejectedProductIds());
         state.put("pendingActions", pack.getPendingActions());
         // re-hydrate the last UI plan fresh from MySQL for page reloads
+        com.fasterxml.jackson.databind.node.ArrayNode components = null;
         if (pack.getLastUiPlan() != null) {
             Set<Long> allowed = new HashSet<>(pack.getCandidateProductIds());
             allowed.addAll(pack.getPinnedProductIds());
             AgentToolContext ctx = new AgentToolContext(userId, sessionId,
                     pack.getResponseLanguage(), pack);
-            state.put("lastComponents",
-                    uiAssembler.hydrate(pack.getLastUiPlan(), allowed, List.of(), ctx));
+            components = uiAssembler.hydrate(pack.getLastUiPlan(), allowed, List.of(), ctx);
+        }
+        // confirm cards still awaiting a click survive the reload too
+        for (Map<String, Object> pending : pack.getPendingActions()) {
+            if (actionTokens.isActive((String) pending.get("token"))) {
+                if (components == null) {
+                    components = mapper.createArrayNode();
+                }
+                components.add(mapper.valueToTree(pending));
+            }
+        }
+        if (components != null) {
+            state.put("lastComponents", components);
         }
         return state;
     }
@@ -209,6 +223,28 @@ public class AgentSessionServiceImpl implements AgentSessionService {
         entry.setPinned(pinned ? 1 : 0);
         contextProductMapper.updateById(entry);
         refreshPackPins(userId, sessionId);
+    }
+
+    @Override
+    public void settlePendingAction(Long userId, Long sessionId, String token,
+                                    Map<String, Object> outcome) {
+        try {
+            AgentSession session = getOwn(userId, sessionId);
+            ContextPack pack = loadPack(session);
+            pack.setPendingActions(pack.getPendingActions().stream()
+                    .filter(a -> !token.equals(a.get("token")))
+                    .toList());
+            List<Map<String, Object>> outcomes =
+                    new java.util.ArrayList<>(pack.getRecentActionOutcomes());
+            outcomes.add(outcome);
+            while (outcomes.size() > 3) {
+                outcomes.remove(0);
+            }
+            pack.setRecentActionOutcomes(outcomes);
+            savePack(session, pack);
+        } catch (Exception e) {
+            log.warn("settlePendingAction failed for session {}: {}", sessionId, e.getMessage());
+        }
     }
 
     /** agent_context_product is the source of truth for pinned ids in the pack */

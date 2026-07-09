@@ -35,6 +35,26 @@ public class ActionTokenService {
 
     /** Validates and consumes atomically; throws localized BusinessException. */
     public PendingAction consume(String token, Long userId) {
+        PendingAction pending = validate(token, userId);
+        if (!pending.used().compareAndSet(false, true)) {
+            throw new BusinessException("error.agent.action.used");
+        }
+        return pending;
+    }
+
+    /** Same validation as consume, but leaves the token usable. */
+    public PendingAction peek(String token, Long userId) {
+        return validate(token, userId);
+    }
+
+    /** true while the token can still be confirmed (drives pending UI cards) */
+    public boolean isActive(String token) {
+        PendingAction pending = token == null ? null : actions.get(token);
+        return pending != null && !pending.used().get()
+                && Instant.now().isBefore(pending.expiresAt());
+    }
+
+    private PendingAction validate(String token, Long userId) {
         PendingAction pending = actions.get(token);
         if (pending == null) {
             throw new BusinessException("error.agent.action.notfound");
@@ -46,9 +66,6 @@ public class ActionTokenService {
         if (Instant.now().isAfter(pending.expiresAt())) {
             actions.remove(token);
             throw new BusinessException("error.agent.action.expired");
-        }
-        if (!pending.used().compareAndSet(false, true)) {
-            throw new BusinessException("error.agent.action.used");
         }
         return pending;
     }

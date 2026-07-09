@@ -3,14 +3,17 @@ package com.example.weborder.agent.tool.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.example.weborder.entity.Category;
 import com.example.weborder.entity.Product;
+import com.example.weborder.entity.ProductSpec;
 import com.example.weborder.entity.Review;
 import com.example.weborder.enums.ProductStatus;
 import com.example.weborder.mapper.CategoryMapper;
 import com.example.weborder.mapper.ProductMapper;
+import com.example.weborder.mapper.ProductSpecMapper;
 import com.example.weborder.mapper.ReviewMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -28,6 +31,7 @@ public class ToolSupport {
     private final ProductMapper productMapper;
     private final CategoryMapper categoryMapper;
     private final ReviewMapper reviewMapper;
+    private final ProductSpecMapper productSpecMapper;
 
     /** compact product view for model consumption — facts from DB only */
     public ObjectNode brief(Product p) {
@@ -59,6 +63,21 @@ public class ToolSupport {
                 .filter(p -> p.getStatus() == ProductStatus.ON_SALE)
                 .collect(Collectors.toMap(Product::getId, p -> p));
         return ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** ordered spec name→value map per product id, from product_spec */
+    public Map<Long, Map<String, String>> specs(List<Long> productIds) {
+        if (productIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<String, String>> result = new LinkedHashMap<>();
+        productIds.forEach(id -> result.put(id, new LinkedHashMap<>()));
+        productSpecMapper.selectList(new LambdaQueryWrapper<ProductSpec>()
+                        .in(ProductSpec::getProductId, productIds)
+                        .orderByAsc(ProductSpec::getProductId)
+                        .orderByAsc(ProductSpec::getSort))
+                .forEach(s -> result.get(s.getProductId()).put(s.getSpecName(), s.getSpecValue()));
+        return result;
     }
 
     /** average visible rating per product id */

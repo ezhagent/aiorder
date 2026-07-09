@@ -62,6 +62,9 @@ public class GetProductDetailTool implements AgentTool {
         }
         ObjectNode result = support.brief(product);
         result.put("description", ToolSupport.truncate(product.getDescription(), 500));
+        ObjectNode specs = result.putObject("specs");
+        support.specs(List.of(productId)).getOrDefault(productId, java.util.Map.of())
+                .forEach(specs::put);
         List<Review> reviews = reviewMapper.selectList(new LambdaQueryWrapper<Review>()
                 .eq(Review::getProductId, productId)
                 .eq(Review::getStatus, 1)
