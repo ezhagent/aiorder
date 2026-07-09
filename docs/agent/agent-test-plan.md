@@ -71,6 +71,29 @@ runtime path be exercised deterministically with `curl`/Python.
 - reload: GET /sessions/{id} + /state rebuilds conversation + last UI plan;
 - concurrent second message during active run → 409.
 
+### 9. Checkbox selection & confirm-time safety (revision 2026-07-09)
+- prepare_add_to_cart with items[] → one ACTION_CONFIRM card, every item
+  selectable; confirm with a subset executes exactly the ticked products;
+- selection containing an id outside the prepared payload → rejected, token
+  NOT consumed (card stays usable);
+- pending card persists across later turns and page reloads (state endpoint);
+- a new prepare of the same action supersedes the old card (old token
+  cancelled, exactly one card pending);
+- confirm-time safety re-review (mock denies quantity ≥5 at confirm) → DENIED
+  action-log row, cart unchanged, token still cancellable;
+- checkout preview: confirm with a subset → order contains only that line,
+  total recomputed server-side.
+
+### 10. Audit & recovery agent (revision 2026-07-09)
+- manual sweep runs all 5 checks; endpoints admin-only;
+- injected order-total corruption (SQL) → OPEN alert with proposed fix;
+- prepare-repair → safety review (ALLOW) + one-time token; confirmed repair
+  recomputes the total, closes the alert (REPAIRED), token single-use;
+- clean sweep after repair reports 0 findings;
+- discrepancy fixed by hand before repair → prepare refused, alert STALE;
+- dismiss closes an alert without repairing.
+
 ## Regression
 `e2e_test.py` (existing 53-check suite) must still pass after backend changes.
-A new `agent_e2e_test.py` automates suites 2–8 against the mock server.
+`agent_e2e_test.py` automates suites 2–10 against the mock server (suite 10
+injects discrepancies with the local `mariadb` CLI).

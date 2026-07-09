@@ -10,26 +10,41 @@ Single source of truth for action risk. The table is deterministic code
 | Level  | Tools | Gate |
 |--------|-------|------|
 | LOW    | search_products, compare_products, get_product_detail, get_current_context, get_my_orders, get_order_status | auto-execute; no Safety model call |
-| MEDIUM | prepare_add_to_cart (→ add_to_cart, remove_from_cart, change_cart_quantity, favorite/unfavorite when added) | Safety review + user confirmation (one click) |
-| HIGH   | prepare_checkout (→ create_order, simulate_payment), cancel_order, confirm_receipt | Safety review + strong confirmation (explicit preview + confirm click) |
+| MEDIUM | prepare_add_to_cart (1–6 products per card; → add_to_cart, remove_from_cart, change_cart_quantity, favorite/unfavorite when added) | Safety review + user confirmation (checkbox selection + one click) + confirm-time re-review |
+| HIGH   | prepare_checkout (→ create_order, simulate_payment), cancel_order, confirm_receipt; REPAIR_* audit fixes (admin) | Safety review + strong confirmation (explicit preview + confirm click) + confirm-time re-review |
 
 Core rule (invariant, enforced by there being no other execution path):
 
 ```
-Agent proposes → Safety checks → Backend validates → UI asks → User clicks → Business API executes
+Agent proposes → Safety reviews proposal → Backend validates → UI asks
+  → User adjusts checkbox selection & clicks → Safety re-reviews the FINAL
+  selection → Business API re-validates & executes → outcome logged
+  (agent_action_log) & fed back into the session context
 ```
+
+The same shape gates admin repairs of audit alerts
+(see audit-recovery-design.md): audit agent proposes a fix → Safety reviews →
+admin confirms with a one-time token → deterministic re-verify → transactional
+repair.
 
 ## Safety Guardian invocation
 
-- Called only for MEDIUM/HIGH proposals; input = proposed tool + args + user
-  identity context + risk level + business invariants; output schema =
+- **Proposal review** (`PROPOSED_ACTION`, inside the run): called only for
+  MEDIUM/HIGH proposals; input = proposed tool + args + user identity context
+  + risk level + business invariants; output schema =
   `{decision: ALLOW|REQUIRE_CONFIRMATION|DENY, riskLevel, requiresUserConfirmation, reasonCode, rewrite?}`.
+- **Confirmation review** (`CONFIRM_ACTION`, outside the run, at click time):
+  re-reviews the FINAL user-adjusted selection (and audit repair payloads).
+  The human confirmation has already happened, so the only effective verdict
+  is DENY; anything else proceeds to deterministic re-validation.
 - The engine takes the **stricter** of (deterministic table, model decision):
   the model can escalate LOW→confirm or deny, it can never downgrade
   MEDIUM/HIGH to auto-execute. `rewrite` suggestions re-enter validation.
-- Safety slot unavailable → fail-closed: MEDIUM/HIGH keep their mandatory
-  confirmation (which they have anyway) and any model-flaggable extras are
-  skipped; DENY-worthy heuristics (below) still run deterministically.
+- Safety slot unavailable → fail-closed for proposals: MEDIUM/HIGH keep their
+  mandatory confirmation (which they have anyway) and any model-flaggable
+  extras are skipped; DENY-worthy heuristics (below) still run
+  deterministically. At confirmation time unavailability does not block the
+  user: the click + full business re-validation remain the authority.
 
 ## Deterministic pre-checks (run even with no Safety model)
 

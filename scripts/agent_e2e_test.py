@@ -1,21 +1,28 @@
 #!/usr/bin/env python3
-"""Agent runtime e2e test (suites 2-8 of docs/agent/agent-test-plan.md).
+"""Agent runtime e2e test (suites 2-10 of docs/agent/agent-test-plan.md).
 
 Prerequisites:
   - freshly seeded DB (mariadb mall < database/schema.sql && ... data.sql)
   - backend running on :8080
   - mock LLM server running (python3 scripts/mock_llm_server.py)
+  - the mariadb CLI (suite 10 injects DB discrepancies to audit)
 
 The test registers the mock as a provider itself. It MUTATES data (cart,
-orders, agent config) — reseed afterwards.
+orders, agent config, audit alerts) — reseed afterwards.
 """
 import json
+import subprocess
 import time
 import urllib.error
 import urllib.request
 
 BASE = "http://localhost:8080"
 passed, failed = [], []
+
+
+def db_exec(sql):
+    """run a statement against the local mall DB (suite 10 fault injection)"""
+    subprocess.run(["mariadb", "mall", "-e", sql], check=True)
 
 
 def check(name, cond, detail=""):
@@ -145,12 +152,16 @@ check("s2 hydrated fields match DB exactly",
 check("s2 suggested questions <=4",
       0 < len(components(ev, "SUGGESTED_QUESTIONS")[0]["questions"]) <= 4, ev)
 
-_, ev = run_message(user, sid, "MOCK:COMPARE these two")
+_, ev = run_message(user, sid, "MOCK:COMPARE these laptops")
 tables = components(ev, "COMPARISON_TABLE")
 check("s2 comparison table present", len(tables) == 1, ui_update(ev))
 check("s2 comparison ids subset of tool results",
-      {p["id"] for p in tables[0].get("products", [])} <= {1, 2} if tables else False,
+      {p["id"] for p in tables[0].get("products", [])} <= {5, 6, 21} if tables else False,
       tables)
+check("s2 comparison has real spec rows (CPU from product_spec)",
+      tables and "CPU" in tables[0].get("dimensions", [])
+      and "i7" in str(tables[0].get("cells", {}).get("5", {}).get("CPU", "")),
+      tables and tables[0].get("dimensions"))
 
 sid2 = new_session(user)
 _, ev = run_message(user, sid2, "MOCK:CHAT hello")
@@ -320,6 +331,143 @@ r = call("POST", f"/api/agent/sessions/{sid8b}/messages", user, {"text": "MOCK:T
 r2 = call("POST", f"/api/agent/sessions/{sid8b}/messages", user, {"text": "second"})
 check("s8 concurrent message during active run -> 409", r2["code"] == 409, r2)
 sse_events(user, r["data"]["runId"])  # drain so the session frees up
+
+# ---------------------------------------------------------------- suite 9: checkbox selection loop
+db_exec("DELETE FROM cart WHERE user_id = 2")
+sid9 = new_session(user)
+_, ev = run_message(user, sid9, "MOCK:CARTMULTI set me up with desk gear")
+confirms = components(ev, "ACTION_CONFIRM")
+check("s9 multi-item confirm card with 3 selectable items",
+      confirms and len(confirms[0].get("items", [])) == 3
+      and all(i.get("selected") for i in confirms[0]["items"]), ui_update(ev))
+tok9 = confirms[0]["token"]
+r = call("POST", f"/api/agent/actions/{tok9}/confirm", user,
+         {"selectedProductIds": [3, 8]})
+cart_now = {i["productId"]: i["quantity"] for i in cart_items(user)}
+check("s9 confirm executes only the ticked products",
+      r["code"] == 200 and cart_now == {3: 1, 8: 2}, (r["code"], cart_now))
+r = call("POST", f"/api/agent/actions/{tok9}/confirm", user)
+check("s9 consumed token rejected on replay", r["code"] != 200, r)
+
+sid9b = new_session(user)
+_, ev = run_message(user, sid9b, "MOCK:CARTMULTI desk gear again")
+tok9b = components(ev, "ACTION_CONFIRM")[0]["token"]
+r = call("POST", f"/api/agent/actions/{tok9b}/confirm", user,
+         {"selectedProductIds": [3, 999]})
+check("s9 selection outside the prepared payload rejected, token kept",
+      r["code"] != 200, r)
+_, ev2 = run_message(user, sid9b, "MOCK:CHAT tell me more first")
+persist = [c for c in components(ev2, "ACTION_CONFIRM") if c.get("token") == tok9b]
+check("s9 pending confirm card persists across turns", len(persist) == 1,
+      [c.get("type") for c in ui_update(ev2).get("components", [])])
+state9 = call("GET", f"/api/agent/sessions/{sid9b}/state", user)["data"]
+check("s9 pending card survives a page reload (state endpoint)",
+      any(c.get("token") == tok9b for c in state9.get("lastComponents", [])),
+      [c.get("type") for c in state9.get("lastComponents", [])])
+_, ev3 = run_message(user, sid9b, "MOCK:CART actually just the earbuds")
+cards3 = [c for c in components(ev3, "ACTION_CONFIRM") if c.get("token")]
+check("s9 new proposal supersedes: exactly one pending card remains",
+      len(cards3) == 1 and cards3[0]["token"] != tok9b, cards3)
+r = call("POST", f"/api/agent/actions/{tok9b}/confirm", user)
+check("s9 superseded token cancelled", r["code"] != 200, r)
+r = call("POST", f"/api/agent/actions/{cards3[0]['token']}/confirm", user)
+check("s9 replacement card confirms fine", r["code"] == 200, r)
+
+sid9c = new_session(user)
+before9c = {i["productId"]: i["quantity"] for i in cart_items(user)}
+_, ev = run_message(user, sid9c, "MOCK:CARTFIVE five earbuds")
+confirms = components(ev, "ACTION_CONFIRM")
+check("s9 qty-5 passes the prepare-time review", bool(confirms and confirms[0].get("token")),
+      ui_update(ev))
+tok9c = confirms[0]["token"]
+r = call("POST", f"/api/agent/actions/{tok9c}/confirm", user)
+after9c = {i["productId"]: i["quantity"] for i in cart_items(user)}
+check("s9 confirm-time safety re-check denies the final selection",
+      r["code"] != 200 and after9c == before9c, (r, after9c))
+r = call("POST", f"/api/agent/actions/{tok9c}/cancel", user)
+check("s9 denied card can still be cancelled (token not burned)", r["code"] == 200, r)
+logs = call("GET", "/api/admin/agent/audit/actions?page=1&size=20", admin)["data"]["records"]
+check("s9 denied confirm left a DENIED action-log row",
+      any(l["status"] == "DENIED" for l in logs), [l["status"] for l in logs])
+
+db_exec("DELETE FROM cart WHERE user_id = 2")
+call("POST", "/api/cart", user, {"productId": 13, "quantity": 2})
+call("POST", "/api/cart", user, {"productId": 19, "quantity": 1})
+sid9d = new_session(user)
+orders_before = order_count(user)
+_, ev = run_message(user, sid9d, "MOCK:CHECKOUT the cart please")
+preview = components(ev, "CHECKOUT_PREVIEW")[0]
+check("s9 checkout preview lists both cart items as selectable",
+      len(preview.get("items", [])) == 2
+      and all(i.get("selected") for i in preview["items"]), preview.get("items"))
+r = call("POST", f"/api/agent/actions/{preview['token']}/confirm", user,
+         {"selectedProductIds": [13]})
+order9 = r.get("data", {}).get("order", {})
+check("s9 order contains only the selected line",
+      r["code"] == 200 and order_count(user) == orders_before + 1
+      and [i["productId"] for i in order9.get("items", [])] == [13]
+      and float(order9.get("totalAmount", 0)) == 236.0, (r["code"], order9))
+
+# ---------------------------------------------------------------- suite 10: audit & recovery agent
+run0 = call("POST", "/api/admin/agent/audit/run-now", admin)["data"]
+check("s10 manual sweep runs all checks", run0.get("checksRun", 0) >= 5, run0)
+r = call("GET", "/api/admin/agent/audit/summary", user)
+check("s10 audit endpoints are admin-only", r["code"] != 200, r)
+
+db_exec("UPDATE orders SET total_amount = total_amount + 100 WHERE id = 1")
+run1 = call("POST", "/api/admin/agent/audit/run-now", admin)["data"]
+check("s10 sweep detects the injected order-total mismatch",
+      run1.get("findings", 0) >= 1, run1)
+alerts = call("GET", "/api/admin/agent/audit/alerts?status=OPEN&page=1&size=20",
+              admin)["data"]["records"]
+alert = next((a for a in alerts if a["checkName"] == "order_total_mismatch"
+              and a["entityType"] == "ORDER" and a["entityId"] == 1), None)
+check("s10 open alert for ORDER #1 with a proposed fix",
+      alert is not None and alert.get("proposedFixJson"), alerts)
+
+prep = call("POST", f"/api/admin/agent/audit/alerts/{alert['id']}/prepare-repair", admin)
+check("s10 prepare-repair returns token + safety ALLOW",
+      prep["code"] == 200 and prep["data"].get("token")
+      and str(prep["data"].get("safetyDecision", "")).startswith("ALLOW"), prep)
+rep = call("POST", f"/api/admin/agent/audit/alerts/{alert['id']}/repair", admin,
+           {"token": prep["data"]["token"]})
+check("s10 confirmed repair closes the alert", rep["code"] == 200
+      and rep["data"]["alert"]["status"] == "REPAIRED", rep)
+order1 = call("GET", "/api/admin/orders/1", admin)["data"]
+check("s10 order total recomputed from items", float(order1["totalAmount"]) == 635.0,
+      order1.get("totalAmount"))
+rep2 = call("POST", f"/api/admin/agent/audit/alerts/{alert['id']}/repair", admin,
+            {"token": prep["data"]["token"]})
+check("s10 repair token is single-use", rep2["code"] != 200, rep2)
+run2 = call("POST", "/api/admin/agent/audit/run-now", admin)["data"]
+check("s10 clean sweep after the repair", run2.get("findings", 0) == 0, run2)
+
+db_exec("UPDATE product SET sales = 0 WHERE id = 3")
+run3 = call("POST", "/api/admin/agent/audit/run-now", admin)["data"]
+alerts = call("GET", "/api/admin/agent/audit/alerts?status=OPEN&page=1&size=20",
+              admin)["data"]["records"]
+stale_alert = next((a for a in alerts if a["checkName"] == "sales_undercount"
+                    and a["entityId"] == 3), None)
+check("s10 sales undercount detected", stale_alert is not None, alerts)
+db_exec("UPDATE product SET sales = 341 WHERE id = 3")  # someone fixed it by hand
+prep = call("POST",
+            f"/api/admin/agent/audit/alerts/{stale_alert['id']}/prepare-repair", admin)
+check("s10 repair of an already-fixed alert refused as stale",
+      prep["code"] != 200, prep)
+alerts = call("GET", "/api/admin/agent/audit/alerts?status=STALE&page=1&size=20",
+              admin)["data"]["records"]
+check("s10 alert auto-marked STALE", any(a["id"] == stale_alert["id"] for a in alerts),
+      alerts)
+
+db_exec("UPDATE product SET sales = 0 WHERE id = 13")
+call("POST", "/api/admin/agent/audit/run-now", admin)
+alerts = call("GET", "/api/admin/agent/audit/alerts?status=OPEN&page=1&size=20",
+              admin)["data"]["records"]
+dis_alert = next((a for a in alerts if a["checkName"] == "sales_undercount"
+                  and a["entityId"] == 13), None)
+r = call("POST", f"/api/admin/agent/audit/alerts/{dis_alert['id']}/dismiss", admin)
+check("s10 dismiss closes without repair", r["code"] == 200, r)
+db_exec("UPDATE product SET sales = 412 WHERE id = 13")
 
 # ---------------------------------------------------------------- summary
 print(f"\n{len(passed)} passed, {len(failed)} failed")

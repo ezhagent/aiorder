@@ -33,10 +33,11 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (41 checks, suites 2-8 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (70 checks, suites 2-10 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
-  mutates data (cart, orders, agent provider/slot config); reseed afterwards.
+  mutates data (cart, orders, agent provider/slot config, audit alerts; suite 10
+  injects discrepancies via the local mariadb CLI); reseed afterwards.
 
 ## Decision log
 - 2026-07-07: Installed OpenJDK 17 + Maven + Git via apt (LTS versions from Debian
@@ -63,6 +64,35 @@
   AgentActionService via the normal Cart/OrderService. Everything degrades:
   zero configured models still answers via deterministic keyword search.
   scripts/mock_llm_server.py scripts every model behavior for tests.
+- 2026-07-09: Confirm flow is selection-aware: prepare_add_to_cart takes up to
+  6 products, confirm cards render checkboxes, POST /api/agent/actions/{t}/confirm
+  accepts {selectedProductIds} (subset-only). Confirm runs a SECOND safety
+  review of the final selection ("CONFIRM_ACTION" message; DENY blocks and the
+  token survives so the user can adjust). Pending cards live in the context
+  pack: carried across turns, restored by /state, superseded (old token
+  cancelled) when a new prepare of the same action arrives; outcomes are fed
+  back to the model as recentActionOutcomes. Every confirm/deny/repair is
+  logged in agent_action_log.
+- 2026-07-09: Product specs are relational (product_spec rows, seeded for all
+  21 products; laptops 5/6/21 are deliberately rich to demo AI comparison).
+  Detail page has a Specifications tab; compare_products uses real spec rows
+  as dimensions; the admin product dialog edits specs (null specs in the DTO
+  keeps existing rows, a list replaces them).
+- 2026-07-09: Audit & recovery agent (docs/agent/audit-recovery-design.md):
+  @Scheduled sweep (5 min) runs 5 deterministic checks (order totals, item
+  subtotals, cart orphans/overstock, agent_action_log→orders, sales counters),
+  opens agent_audit_alert rows, auto-marks fixed ones STALE. Repairs are
+  admin-only and two-step: prepare (re-verify + safety review + one-time
+  token) then confirm (re-verify + transactional fix). Admin page:
+  /admin/agent/audit.
+- 2026-07-09: AgentRun.emit sets terminal=true BEFORE flushing the terminal
+  SSE event — otherwise a client that posts the next message immediately
+  after RUN_COMPLETED hits a spurious 409 on this slow 1-core box.
+- 2026-07-09: frontend/node_modules is NOT installed (root disk was at 99%;
+  ~210MB free after cleaning caches). `npm run dev`/`vite build` need
+  `npm install` first (~300MB — likely needs cleanup or the owner's RunPod
+  offer). Frontend changes were verified via node --check on script blocks +
+  i18n key-parity script; backend + both e2e suites fully verified on-VM.
 - Gotcha: killing the backend with pgrep/pkill -f from this harness matches the
   wrapper shell's own command line — use bracketed patterns (e.g.
   "spring-boo[t]:run") and keep kill and start in SEPARATE Bash calls.

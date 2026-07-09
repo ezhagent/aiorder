@@ -29,15 +29,18 @@ Returns: `{products:[{id,name,subtitle,price,stock,sales,categoryName}], total}`
 
 ### compare_products
 Args: `productIds (2–6, required)`, `dimensions?[]`.
-Impl: batch select by id (ON_SALE only); dimensions default to
-`price, stock, sales, rating, category` + spec lines parsed from `subtitle`.
+Impl: batch select by id (ON_SALE only); dimensions are
+`price, stock, sales, rating, category` + every `product_spec` row the
+products carry (CPU, RAM, Weight, …), in stored order. A `dimensions` arg
+keeps only spec rows whose names match (case-insensitive substring).
 Returns: `{products:[…], dimensions:[…], cells:{productId:{dim:value}}}`.
 Unknown IDs are dropped and listed in `missingIds` (never invented).
 
 ### get_product_detail
 Args: `productId (required)`.
-Returns: full public detail incl. rating summary and top reviews (via
-`ReviewService`), stock, price — all from DB.
+Returns: full public detail incl. `specs` (name→value from `product_spec`),
+rating summary and top reviews (via `ReviewService`), stock, price — all
+from DB.
 
 ### get_current_context
 Args: none. Returns the session's context pack summary: pinned/candidate
@@ -55,28 +58,47 @@ then says "not found" (no existence leak across users).
 ## Prepare tools (MEDIUM/HIGH → ACTION_CONFIRM only)
 
 ### prepare_add_to_cart  (MEDIUM)
-Args: `productId (required)`, `quantity? (1–99, default 1)`.
-Validates product on sale + stock ≥ quantity, then mints token.
-Returns: `{type:ACTION_CONFIRM, action:ADD_TO_CART, token, product:{…}, quantity}`.
+Args: `productId? + quantity? (1–99, default 1)` OR `items?[{productId,quantity}]`
+(≤6 products — the confirm card renders one checkbox per product).
+Validates every product on sale + stock ≥ quantity, then mints one token for
+the whole set.
+Returns: `{type:ACTION_CONFIRM, action:ADD_TO_CART, token,
+items:[{…brief, quantity, selected:true}]}`.
 
 ### prepare_checkout  (HIGH)
 Args: `items?[{productId,quantity}]` — omitted = selected cart items.
 Validates each product, re-reads price/stock, loads default address, computes
-total server-side, mints token.
-Returns: `{type:CHECKOUT_PREVIEW, token, items:[…], totalAmount, address}`.
+total server-side, mints token. Lines are checkbox-selectable like
+ACTION_CONFIRM items.
+Returns: `{type:CHECKOUT_PREVIEW, action:CREATE_ORDER, token, items:[…],
+totalAmount, address}`.
 
 ## Confirm execution (outside the model loop)
 
-`POST /api/agent/actions/{token}/confirm` — validates token (exists, unexpired,
-bound to the logged-in user, unused), **re-validates** the business operation
-and executes it through the normal service (`CartService.add`,
-`OrderService.create`, `OrderService.pay`, …). `…/cancel` discards the token.
+`POST /api/agent/actions/{token}/confirm` — body optional
+`{selectedProductIds:[…]}`, the products the user left ticked. Selection can
+only **narrow** the reviewed payload (ids outside it are rejected; quantities
+cannot be changed client-side — adjusting means asking the assistant, which
+mints a superseding token). Order of operations:
+
+1. token validated WITHOUT consuming (exists, unexpired, owner, unused);
+2. selection filtered against the minted payload;
+3. **second Safety review** of the final selection (`CONFIRM_ACTION` message;
+   DENY → refused + DENIED `agent_action_log` row, token kept so the user can
+   adjust and retry; model unavailable → proceed, deterministic checks rule);
+4. token consumed atomically (concurrent double-click loses here);
+5. execution in one transaction through the normal service
+   (`CartService.add` per item / cart-routing + `OrderService.create`);
+6. `agent_action_log` row (EXECUTED/FAILED) + session pack updated
+   (pending card settled, outcome visible to the next orchestrator turn).
+
+`…/cancel` discards the token and settles the card as cancelled.
 
 Token properties: UUID; TTL 10 min; single-use (consumed atomically);
-bound to `userId` + serialized payload at mint time (client cannot alter
-quantity/product post-review). Duplicate click → second confirm returns
-`error.agent.action.used`. Payment idempotency: `OrderService.pay` enforces the
-PENDING_PAYMENT→PENDING_SHIPMENT transition, so replays fail cleanly.
+bound to `userId` + serialized payload at mint time. Duplicate click → second
+confirm returns `error.agent.action.used`. Pending, unexpired cards are
+carried across turns (and rebuilt on page reload via the state endpoint);
+a new prepare result of the same action supersedes and cancels older tokens.
 
 ## Result verification (deterministic, replaces "safety re-check of results")
 

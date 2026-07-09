@@ -161,7 +161,7 @@ r = call("GET", "/api/admin/dashboard", ut)
 check("USER blocked from admin API", r["code"] == 403, r)
 r = call("GET", "/api/admin/dashboard", at)
 d = r["data"]
-check("admin dashboard stats", r["code"] == 200 and d["totalProducts"] == 20 and d["totalSales"] > 0, r)
+check("admin dashboard stats", r["code"] == 200 and d["totalProducts"] == 21 and d["totalSales"] > 0, r)
 r = call("GET", "/api/orders/1", at)  # order 1 belongs to user id 2, admin id 1
 check("cannot read another user's order via user API", r["code"] == 400, r)
 

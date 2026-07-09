@@ -7,8 +7,11 @@ strings (MOCK:XXX) in the last real user message:
 
   (none)        search_products -> final PRODUCT_GRID from tool-result ids
   MOCK:CHAT     direct answer, no tools
-  MOCK:COMPARE  compare_products(1,2) -> COMPARISON_TABLE
+  MOCK:COMPARE  compare_products(5,6,21) -> COMPARISON_TABLE (spec rows)
   MOCK:CART     prepare_add_to_cart(productId=3) -> confirm card
+  MOCK:CARTMULTI prepare_add_to_cart(items 3,7,8) -> checkbox confirm card
+  MOCK:CARTFIVE prepare_add_to_cart(quantity=5); passes the prepare review,
+                the confirm-time review denies qty == 5 (see below)
   MOCK:DENY     prepare_add_to_cart(quantity=6); safety mock denies qty >= 6
   MOCK:CHECKOUT prepare_checkout(from cart) -> checkout preview
   MOCK:BADARGS  search_products(maxPrice="cheap") then corrected retry
@@ -18,11 +21,16 @@ strings (MOCK:XXX) in the last real user message:
   MOCK:BOMB     always calls tools (budget-exhaustion path)
   MOCK:TIMEOUT  sleeps 8s per call (set provider timeout below that)
 
-Safety calls (user content starts with "PROPOSED_ACTION:") return
-{"decision": "DENY"} when the proposed arguments contain "quantity": 6+,
-otherwise ALLOW. Recovery calls ("FAILED_STEP:") pick the first available
-skill. "Reply with the single word OK." / ping support the admin
-connection test.
+Safety calls:
+  "PROPOSED_ACTION:" (in-run review)      DENY when arguments contain
+                                          "quantity": 6+, else ALLOW
+  "CONFIRM_ACTION:" (confirm-time review) DENY when the final payload contains
+                                          "quantity": 5 or 6+, else ALLOW —
+                                          quantity 5 slips past the prepare
+                                          review so tests can exercise the
+                                          confirm-time deny path
+Recovery calls ("FAILED_STEP:") pick the first available skill.
+"Reply with the single word OK." / ping support the admin connection test.
 """
 import json
 import re
@@ -104,8 +112,13 @@ def orchestrate(marker, messages):
 
     if not has_tool_result:
         first = {
-            "MOCK:COMPARE": ("compare_products", {"productIds": [1, 2]}),
+            "MOCK:COMPARE": ("compare_products", {"productIds": [5, 6, 21]}),
             "MOCK:CART": ("prepare_add_to_cart", {"productId": 3, "quantity": 1}),
+            "MOCK:CARTMULTI": ("prepare_add_to_cart", {"items": [
+                {"productId": 3, "quantity": 1},
+                {"productId": 7, "quantity": 1},
+                {"productId": 8, "quantity": 2}]}),
+            "MOCK:CARTFIVE": ("prepare_add_to_cart", {"productId": 3, "quantity": 5}),
             "MOCK:DENY": ("prepare_add_to_cart", {"productId": 3, "quantity": 6}),
             "MOCK:CHECKOUT": ("prepare_checkout", {}),
             "MOCK:BADARGS": ("search_products", {"keyword": "earbuds",
@@ -122,12 +135,12 @@ def orchestrate(marker, messages):
                                        {"keyword": "earbuds", "maxPrice": 500})])
     if marker == "MOCK:DENY" and last_tool_error(messages):
         return final("Sorry, that action was blocked by the safety policy.")
-    if marker in ("MOCK:CART", "MOCK:CHECKOUT"):
+    if marker in ("MOCK:CART", "MOCK:CARTMULTI", "MOCK:CARTFIVE", "MOCK:CHECKOUT"):
         return final("Please confirm the prepared action below.", [SUGGEST])
     if marker == "MOCK:COMPARE":
-        return final("Here is a side-by-side comparison.",
-                     [{"type": "COMPARISON_TABLE", "productIds": [1, 2],
-                       "dimensions": ["price", "stock"]}, SUGGEST])
+        return final("Here is a side-by-side laptop comparison.",
+                     [{"type": "COMPARISON_TABLE", "productIds": [5, 6, 21],
+                       "dimensions": ["price", "CPU", "RAM", "Weight"]}, SUGGEST])
     if marker == "MOCK:EMPTY":
         return final("I could not find matching products, even after relaxing "
                      "the filters. Try different keywords.", [SUGGEST])
@@ -150,7 +163,7 @@ def respond(body):
     if "Call the ping tool now." in last_user:
         return completion(tool_calls=[("ping", {})])
 
-    # safety guardian
+    # safety guardian: in-run proposal review
     if last_user.startswith("PROPOSED_ACTION:"):
         qty = re.search(r'"quantity"\s*:\s*(\d+)', last_user)
         if qty and int(qty.group(1)) >= 6:
@@ -158,6 +171,17 @@ def respond(body):
                 {"decision": "DENY", "reasonCode": "MOCK_QUANTITY_LIMIT"}))
         return completion(content=json.dumps(
             {"decision": "ALLOW", "reasonCode": "MOCK_OK"}))
+
+    # safety guardian: confirm-time review of the user's final selection
+    # (also covers admin repair reviews, which never carry a quantity field)
+    if last_user.startswith("CONFIRM_ACTION:"):
+        quantities = [int(q) for q in
+                      re.findall(r'"quantity"\s*:\s*(\d+)', last_user)]
+        if any(q >= 5 for q in quantities):
+            return completion(content=json.dumps(
+                {"decision": "DENY", "reasonCode": "MOCK_CONFIRM_QUANTITY_LIMIT"}))
+        return completion(content=json.dumps(
+            {"decision": "ALLOW", "reasonCode": "MOCK_CONFIRM_OK"}))
 
     # recovery manager
     if last_user.startswith("FAILED_STEP:"):

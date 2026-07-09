@@ -29,8 +29,18 @@ Components (all plain Spring beans, no new frameworks):
 | `RecoveryManager`    | deterministic skills + optional Recovery model |
 | `AgentOrchestrator`  | the run loop (below) |
 | `ActionTokenService` | one-time, user-bound confirm tokens |
+| `AgentActionService` | confirm/cancel of prepared actions: selection filter, confirm-time safety re-review, execution, `agent_action_log` |
+| `AgentAuditService`  | scheduled audit sweeps + gated repairs (audit-recovery-design.md) |
 | `TraceService`       | writes `agent_trace` rows per step |
 | `UiProtocolAssembler`| hydrates component product IDs from MySQL |
+
+Pending confirmations are part of the session: unexpired ACTION_CONFIRM /
+CHECKOUT_PREVIEW cards are stored in the context pack, re-emitted with every
+turn (and by the state endpoint after a reload), summarized for the
+orchestrator as `pendingConfirmations`, and superseded (old token cancelled)
+when a new prepare result of the same action arrives. Settled outcomes appear
+as `recentActionOutcomes`, so the model never has to guess whether the user
+actually confirmed.
 
 ## 2. The three-model call sequence (§23.1 Q1–Q8)
 
@@ -92,6 +102,11 @@ When any budget is exhausted the run finalizes with the best available data:
 last successful tool results → plain product grid + apology message; never an
 infinite loop, never a silent hang. Models cannot call each other directly —
 only the orchestrator loop invokes models, so cycles are structurally impossible.
+
+Loop breaker: an identical (tool, arguments) call is executed at most twice per
+run; further repeats receive an explicit error result telling the model to use
+the data it already has — a stuck model degrades in one iteration instead of
+draining the whole budget.
 
 ## 4. Degradation ladder (§23.1 Q12–Q15)
 
