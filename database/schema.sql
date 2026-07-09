@@ -12,6 +12,9 @@
 SET NAMES utf8mb4;
 
 DROP TABLE IF EXISTS user_preference;
+DROP TABLE IF EXISTS agent_audit_alert;
+DROP TABLE IF EXISTS agent_audit_run;
+DROP TABLE IF EXISTS agent_action_log;
 DROP TABLE IF EXISTS agent_trace;
 DROP TABLE IF EXISTS agent_context_product;
 DROP TABLE IF EXISTS agent_message;
@@ -22,6 +25,7 @@ DROP TABLE IF EXISTS agent_model_slot;
 DROP TABLE IF EXISTS agent_prompt_template;
 DROP TABLE IF EXISTS agent_model_provider;
 DROP TABLE IF EXISTS review;
+DROP TABLE IF EXISTS product_spec;
 DROP TABLE IF EXISTS order_item;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS address;
@@ -81,6 +85,22 @@ CREATE TABLE product (
     KEY idx_category (category_id),
     CONSTRAINT chk_stock CHECK (stock >= 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'products';
+
+-- ---------------------------------------------------
+-- product_spec: structured specification rows per product.
+-- Shown as the "Specifications" table on the detail page and used by the
+-- AI compare_products tool as real comparison dimensions.
+-- ---------------------------------------------------
+CREATE TABLE product_spec (
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    product_id BIGINT       NOT NULL,
+    spec_name  VARCHAR(50)  NOT NULL COMMENT 'e.g. CPU / RAM / Weight',
+    spec_value VARCHAR(200) NOT NULL,
+    sort       INT          NOT NULL DEFAULT 0 COMMENT 'display order, ascending',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_product_spec (product_id, spec_name),
+    KEY idx_product (product_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'product specifications';
 
 -- ---------------------------------------------------
 -- cart
@@ -341,6 +361,72 @@ CREATE TABLE agent_trace (
     KEY idx_run (run_id),
     KEY idx_session (session_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent execution traces';
+
+-- ---------------------------------------------------
+-- agent_action_log: durable record of every executed (or denied) confirm
+-- of an agent-prepared action. Written outside the model loop, at the moment
+-- the user clicks confirm. The audit agent verifies these rows against the
+-- business tables. See docs/agent/audit-recovery-design.md.
+-- ---------------------------------------------------
+CREATE TABLE agent_action_log (
+    id           BIGINT       NOT NULL AUTO_INCREMENT,
+    user_id      BIGINT       NOT NULL,
+    session_id   BIGINT       DEFAULT NULL,
+    token_prefix VARCHAR(12)  DEFAULT NULL COMMENT 'first chars of the confirm token, for trace correlation',
+    action       VARCHAR(40)  NOT NULL COMMENT 'ADD_TO_CART / CREATE_ORDER / REPAIR_*',
+    payload_json TEXT COMMENT 'the confirmed payload (after user selection)',
+    result_json  TEXT COMMENT 'business result: order id/no, cart product ids…',
+    safety_decision VARCHAR(30) DEFAULT NULL COMMENT 'confirm-time safety re-check outcome',
+    status       VARCHAR(20)  NOT NULL COMMENT 'EXECUTED / DENIED / FAILED',
+    create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_user (user_id),
+    KEY idx_session (session_id),
+    KEY idx_status (status)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent confirmed-action log';
+
+-- ---------------------------------------------------
+-- agent_audit_run: one row per audit sweep (scheduled or manual).
+-- The admin Audit & Recovery page lists these to show the agent is
+-- checking regularly.
+-- ---------------------------------------------------
+CREATE TABLE agent_audit_run (
+    id            BIGINT      NOT NULL AUTO_INCREMENT,
+    triggered_by  VARCHAR(20) NOT NULL DEFAULT 'SCHEDULE' COMMENT 'SCHEDULE / MANUAL',
+    checks_run    INT         NOT NULL DEFAULT 0,
+    entities_checked INT      NOT NULL DEFAULT 0,
+    findings      INT         NOT NULL DEFAULT 0 COMMENT 'new alerts opened by this run',
+    detail_json   TEXT COMMENT 'per-check counts',
+    started_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    finished_at   DATETIME    DEFAULT NULL,
+    PRIMARY KEY (id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent audit sweeps';
+
+-- ---------------------------------------------------
+-- agent_audit_alert: a discrepancy found by the audit agent. OPEN alerts
+-- carry a machine-readable proposed fix; repairs execute only after an
+-- admin confirmation AND a safety-gate review, then the alert closes.
+-- ---------------------------------------------------
+CREATE TABLE agent_audit_alert (
+    id                BIGINT       NOT NULL AUTO_INCREMENT,
+    audit_run_id      BIGINT       DEFAULT NULL,
+    check_name        VARCHAR(60)  NOT NULL COMMENT 'e.g. order_total_mismatch',
+    severity          VARCHAR(10)  NOT NULL DEFAULT 'MEDIUM' COMMENT 'LOW / MEDIUM / HIGH',
+    entity_type       VARCHAR(30)  NOT NULL COMMENT 'ORDER / ORDER_ITEM / CART / PRODUCT / ACTION_LOG',
+    entity_id         BIGINT       NOT NULL,
+    expected_json     TEXT COMMENT 'what the DB should contain',
+    actual_json       TEXT COMMENT 'what the DB actually contains',
+    proposed_fix_json TEXT COMMENT 'machine-readable repair plan',
+    status            VARCHAR(20)  NOT NULL DEFAULT 'OPEN' COMMENT 'OPEN / REPAIRED / DISMISSED / STALE',
+    safety_decision   VARCHAR(30)  DEFAULT NULL COMMENT 'safety review outcome of the repair',
+    resolved_by       BIGINT       DEFAULT NULL COMMENT 'admin user id',
+    resolution_json   TEXT COMMENT 'what the repair actually changed',
+    create_time       DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolve_time      DATETIME     DEFAULT NULL,
+    PRIMARY KEY (id),
+    KEY idx_status (status),
+    KEY idx_entity (entity_type, entity_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COMMENT 'agent audit alerts';
 
 -- ---------------------------------------------------
 -- user_preference: long-term preference memory (projection wired in P2)
