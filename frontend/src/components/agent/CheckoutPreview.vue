@@ -6,19 +6,30 @@
     </div>
 
     <el-table :data="component.items" size="small" class="checkout-items">
-      <el-table-column prop="name" :label="$t('agent.checkout.product')" min-width="160" />
+      <el-table-column width="40">
+        <template #default="{ row }">
+          <el-checkbox
+            :model-value="picked.includes(row.id)"
+            :disabled="!!component.settled"
+            @change="toggle(row.id, $event)"
+          />
+        </template>
+      </el-table-column>
+      <el-table-column prop="name" :label="$t('agent.checkout.product')" min-width="150" />
       <el-table-column :label="$t('agent.checkout.price')" width="100">
         <template #default="{ row }">{{ formatPrice(row.price) }}</template>
       </el-table-column>
       <el-table-column prop="quantity" :label="$t('agent.checkout.qty')" width="70" />
       <el-table-column :label="$t('agent.checkout.subtotal')" width="110">
-        <template #default="{ row }">{{ formatPrice(row.subtotal) }}</template>
+        <template #default="{ row }">
+          <span :class="{ excluded: !picked.includes(row.id) }">{{ formatPrice(row.subtotal) }}</span>
+        </template>
       </el-table-column>
     </el-table>
 
     <div class="checkout-total">
-      {{ $t('agent.checkout.total') }}
-      <span class="price">{{ formatPrice(component.totalAmount) }}</span>
+      {{ $t('agent.checkout.selectedTotal', { n: picked.length }) }}
+      <span class="price">{{ formatPrice(selectedTotal) }}</span>
     </div>
 
     <template v-if="component.addressMissing">
@@ -47,7 +58,7 @@
         </el-button>
       </div>
       <div v-else class="action-buttons">
-        <el-button type="danger" :loading="busy" @click="onConfirm">
+        <el-button type="danger" :loading="busy" :disabled="picked.length === 0" @click="onConfirm">
           {{ $t('agent.checkout.placeOrder') }}
         </el-button>
         <el-button :disabled="busy" @click="onCancel">
@@ -59,7 +70,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { formatPrice } from '../../utils/format'
@@ -70,11 +81,31 @@ const { t } = useI18n()
 const agent = useAgentStore()
 const busy = ref(false)
 
-// HIGH-risk action: strong confirmation dialog before the real call
+const picked = ref([])
+watch(
+  () => props.component.items,
+  (list) => {
+    picked.value = (list || []).filter((i) => i.selected !== false).map((i) => i.id)
+  },
+  { immediate: true }
+)
+
+function toggle(id, checked) {
+  picked.value = checked ? [...picked.value, id] : picked.value.filter((p) => p !== id)
+}
+
+const selectedTotal = computed(() =>
+  (props.component.items || [])
+    .filter((i) => picked.value.includes(i.id))
+    .reduce((sum, i) => sum + Number(i.subtotal || 0), 0)
+)
+
+// HIGH-risk action: strong confirmation dialog before the real call.
+// The backend re-computes the total from DB prices for the selected items.
 async function onConfirm() {
   try {
     await ElMessageBox.confirm(
-      t('agent.checkout.confirmText', { total: formatPrice(props.component.totalAmount) }),
+      t('agent.checkout.confirmText', { total: formatPrice(selectedTotal.value) }),
       t('agent.checkout.confirmTitle'),
       { type: 'warning', confirmButtonText: t('agent.checkout.placeOrder') }
     )
@@ -83,7 +114,7 @@ async function onConfirm() {
   }
   busy.value = true
   try {
-    await agent.confirm(props.component.token)
+    await agent.confirm(props.component.token, picked.value)
     ElMessage.success(t('agent.checkout.placed'))
   } finally {
     busy.value = false
@@ -114,6 +145,10 @@ async function onCancel() {
   text-align: right;
   font-weight: 600;
   margin-bottom: 8px;
+}
+.excluded {
+  color: #c0c4cc;
+  text-decoration: line-through;
 }
 .checkout-address {
   display: flex;

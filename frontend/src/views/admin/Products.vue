@@ -101,6 +101,18 @@
         <el-form-item :label="$t('admin.products.description')">
           <el-input v-model="form.description" type="textarea" :rows="4" />
         </el-form-item>
+        <el-form-item :label="$t('admin.products.specs')">
+          <div class="spec-editor">
+            <div v-for="(s, i) in form.specs" :key="i" class="spec-row">
+              <el-input v-model="s.name" :placeholder="$t('admin.products.specName')" maxlength="50" class="spec-name" />
+              <el-input v-model="s.value" :placeholder="$t('admin.products.specValue')" maxlength="200" class="spec-value" />
+              <el-button :icon="Delete" circle plain type="danger" size="small" @click="form.specs.splice(i, 1)" />
+            </div>
+            <el-button size="small" :icon="Plus" @click="form.specs.push({ name: '', value: '' })">
+              {{ $t('admin.products.addSpec') }}
+            </el-button>
+          </div>
+        </el-form-item>
         <el-form-item :label="$t('admin.products.publishedSwitch')">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
         </el-form-item>
@@ -117,7 +129,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search } from '@element-plus/icons-vue'
+import { Delete, Plus, Search } from '@element-plus/icons-vue'
 import axios from 'axios'
 import {
   adminFetchProducts, adminCreateProduct, adminUpdateProduct,
@@ -140,7 +152,8 @@ const formRef = ref()
 const query = reactive({ page: 1, size: 10, keyword: '', categoryId: null, status: null })
 
 const emptyForm = () => ({
-  name: '', subtitle: '', categoryId: null, price: 1, stock: 0, image: '', description: '', status: 1
+  name: '', subtitle: '', categoryId: null, price: 1, stock: 0, image: '', description: '', status: 1,
+  specs: []
 })
 const form = ref(emptyForm())
 
@@ -179,7 +192,8 @@ function openDialog(product) {
     ? {
         name: product.name, subtitle: product.subtitle, categoryId: product.categoryId,
         price: Number(product.price), stock: product.stock, image: product.image,
-        description: product.description, status: product.status
+        description: product.description, status: product.status,
+        specs: (product.specs || []).map((s) => ({ name: s.specName, value: s.specValue }))
       }
     : emptyForm()
   dialogVisible.value = true
@@ -203,10 +217,14 @@ async function save() {
   await formRef.value.validate()
   saving.value = true
   try {
+    const body = {
+      ...form.value,
+      specs: form.value.specs.filter((s) => s.name.trim() && s.value.trim())
+    }
     if (editing.value) {
-      await adminUpdateProduct(editing.value.id, form.value)
+      await adminUpdateProduct(editing.value.id, body)
     } else {
-      await adminCreateProduct(form.value)
+      await adminCreateProduct(body)
     }
     ElMessage.success(t('common.saved'))
     dialogVisible.value = false
@@ -253,6 +271,21 @@ onMounted(async () => {
   width: 48px;
   height: 48px;
   border-radius: 4px;
+}
+.spec-editor {
+  width: 100%;
+}
+.spec-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+.spec-name {
+  width: 160px;
+}
+.spec-value {
+  flex: 1;
 }
 .upload-preview {
   width: 90px;

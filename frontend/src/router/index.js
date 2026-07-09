@@ -34,7 +34,8 @@ const routes = [
       { path: 'users', component: () => import('../views/admin/Users.vue') },
       { path: 'reviews', component: () => import('../views/admin/Reviews.vue') },
       { path: 'agent', component: () => import('../views/admin/AgentSettings.vue') },
-      { path: 'agent/traces', component: () => import('../views/admin/AgentTraces.vue') }
+      { path: 'agent/traces', component: () => import('../views/admin/AgentTraces.vue') },
+      { path: 'agent/audit', component: () => import('../views/admin/AgentAudit.vue') }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

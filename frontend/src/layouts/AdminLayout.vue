@@ -38,6 +38,10 @@
           <el-icon><View /></el-icon>
           <span>{{ $t('admin.menu.agentTraces') }}</span>
         </el-menu-item>
+        <el-menu-item index="/admin/agent/audit">
+          <el-icon><Aim /></el-icon>
+          <span>{{ $t('admin.menu.agentAudit') }}</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 

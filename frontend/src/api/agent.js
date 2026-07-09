@@ -15,7 +15,9 @@ export const removeContextProduct = (id, productId) =>
 export const pinContextProduct = (id, productId, pinned) =>
   request.put(`/api/agent/sessions/${id}/context-products/${productId}/pin`, null, { params: { pinned } })
 
-export const confirmAction = (token) => request.post(`/api/agent/actions/${token}/confirm`)
+export const confirmAction = (token, selectedProductIds) =>
+  request.post(`/api/agent/actions/${token}/confirm`,
+    selectedProductIds ? { selectedProductIds } : null)
 export const cancelAction = (token) => request.post(`/api/agent/actions/${token}/cancel`)
 
 /**

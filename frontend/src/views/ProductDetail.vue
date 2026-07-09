@@ -34,6 +34,18 @@
       </el-row>
 
       <el-tabs class="detail-tabs">
+        <el-tab-pane v-if="product.specs && product.specs.length" :label="$t('product.specifications')">
+          <el-descriptions :column="1" border class="spec-table">
+            <el-descriptions-item
+              v-for="s in product.specs"
+              :key="s.id"
+              :label="s.specName"
+              label-class-name="spec-label"
+            >
+              {{ s.specValue }}
+            </el-descriptions-item>
+          </el-descriptions>
+        </el-tab-pane>
         <el-tab-pane :label="$t('product.description')">
           <p class="description">{{ product.description || $t('product.noDescription') }}</p>
         </el-tab-pane>
@@ -154,6 +166,13 @@ onMounted(async () => {
 }
 .detail-tabs {
   margin-top: 26px;
+}
+.spec-table {
+  max-width: 720px;
+}
+.spec-table :deep(.spec-label) {
+  width: 180px;
+  font-weight: 600;
 }
 .description {
   line-height: 1.8;

@@ -148,8 +148,8 @@ export const useAgentStore = defineStore('agent', {
       )
     },
 
-    async confirm(token) {
-      const result = await confirmAction(token)
+    async confirm(token, selectedProductIds) {
+      const result = await confirmAction(token, selectedProductIds)
       this.settleAction(token, 'confirmed')
       return result
     },

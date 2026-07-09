@@ -47,3 +47,13 @@ export const agentUpdateFewshot = (id, data) => request.put(`/api/admin/agent/fe
 export const agentDeleteFewshot = (id) => request.delete(`/api/admin/agent/fewshots/${id}`)
 export const agentFetchRecoverySkills = () => request.get('/api/admin/agent/recovery-skills')
 export const agentFetchTraces = (params) => request.get('/api/admin/agent/traces', { params })
+
+// audit & recovery agent
+export const auditSummary = () => request.get('/api/admin/agent/audit/summary')
+export const auditRuns = (params) => request.get('/api/admin/agent/audit/runs', { params })
+export const auditAlerts = (params) => request.get('/api/admin/agent/audit/alerts', { params })
+export const auditActions = (params) => request.get('/api/admin/agent/audit/actions', { params })
+export const auditRunNow = () => request.post('/api/admin/agent/audit/run-now')
+export const auditPrepareRepair = (id) => request.post(`/api/admin/agent/audit/alerts/${id}/prepare-repair`)
+export const auditRepair = (id, token) => request.post(`/api/admin/agent/audit/alerts/${id}/repair`, { token })
+export const auditDismiss = (id) => request.post(`/api/admin/agent/audit/alerts/${id}/dismiss`)
