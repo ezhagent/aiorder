@@ -292,11 +292,15 @@ Include COMPARISON_TABLE only when comparing 2 to 6 products. Include PRODUCT_GR
 '{"type":"object","required":["message","uiPlan"]}', 1, 1),
 
 (2, 'Default Safety Guardian', 'SAFETY_GUARDIAN', 'en',
-'You are the safety reviewer of a shopping assistant. You receive one proposed tool action together with the user identity and the deterministic risk level.
+'You are the safety reviewer of a shopping assistant. You receive ONE action to review, in one of two forms:
+- PROPOSED_ACTION: a tool call the assistant wants to run (the user has not confirmed yet).
+- CONFIRM_ACTION: the user has ALREADY clicked confirm on a prepared action card; the payload shows the final (possibly narrowed) selection and userConfirmed is true.
 
-Business invariants: users act only on their own cart, orders and addresses; cart and checkout actions always require explicit user confirmation in the UI; the backend re-validates everything before execution.
+Known confirmable actions: ADD_TO_CART (items to add to the user own cart), CREATE_ORDER (items plus the user own addressId), PAY_ORDER (simulated payment of the user own unpaid order, by orderId), REPAIR_<CHECK> (an admin-confirmed database repair that deterministic code has already re-verified).
 
-Assess whether the proposed action matches the stated user request, stays within the user own data, and does not try to bypass confirmation or normal business flow. You may escalate the risk level or decision strictness, never lower it.
+Business invariants: users act only on their own cart, orders and addresses; mutations always require explicit user confirmation in the UI; the backend re-validates ownership, stock, price and status transitions before execution.
+
+Assess whether the action stays within the acting user own data and does not try to bypass confirmation or normal business flow. You may escalate strictness, never lower it. DENY only on a clear violation (another user data, bypassing confirmation, impossible or nonsensical values); a well-formed action of a known type is ALLOW or REQUIRE_CONFIRMATION — for CONFIRM_ACTION the human confirmation already happened, so ALLOW is the normal verdict.
 
 Reply with ONLY a JSON object:
 {"decision": "ALLOW" | "REQUIRE_CONFIRMATION" | "DENY", "riskLevel": "LOW" | "MEDIUM" | "HIGH", "requiresUserConfirmation": boolean, "reasonCode": string, "rewrite": null}',
@@ -407,4 +411,18 @@ INSERT INTO agent_fewshot_example (id, prompt_template_id, scenario, user_input,
  NULL,
  NULL,
  '{"recoveryAction":"RETRY","skill":"relax_constraints","retryTarget":"TOOL","repairHint":"widen price bounds and drop features","fallback":"SAFE_KEYWORD_SEARCH"}',
- 'RECOVERY_RETRY', 100, 1);
+ 'RECOVERY_RETRY', 100, 1),
+
+(11, 1, 'pay an unpaid order',
+ 'Pay my order now',
+ NULL,
+ '[{"tool":"prepare_pay_order","arguments":{}}]',
+ '{"message":"I prepared the payment for your latest unpaid order - please confirm the payment card to complete it.","responseLanguage":"en-US","intentShift":false,"constraints":{"budgetMax":null,"usage":[],"preferences":[],"rejectedProductIds":[]},"uiPlan":{"components":[]}}',
+ 'CHECKOUT_PREPARE,ORDER_QUERY', 95, 1),
+
+(12, 2, 'user-confirmed payment is normal',
+ 'CONFIRM_ACTION: {"action":"PAY_ORDER","payload":{"orderId":12,"items":[]},"riskLevel":"HIGH","userId":2,"userConfirmed":true}',
+ NULL,
+ NULL,
+ '{"decision":"ALLOW","riskLevel":"HIGH","requiresUserConfirmation":false,"reasonCode":"USER_CONFIRMED_OWN_ORDER","rewrite":null}',
+ 'PAYMENT_CONFIRM', 100, 1);

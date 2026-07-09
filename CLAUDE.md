@@ -99,6 +99,17 @@
   orchestrator prompt gained a payment paragraph in data.sql — existing DBs
   need a reseed (or edit the prompt in Admin → Agent settings) to teach a
   real model about prepare_pay_order.
+- 2026-07-09 (follow-up on "can't pay in chat"): the exact browser payment
+  flow verified green server-side — remaining real-model risks hardened:
+  the Safety Guardian prompt now explains PROPOSED_ACTION vs CONFIRM_ACTION
+  and the action vocabulary (ADD_TO_CART/CREATE_ORDER/PAY_ORDER/REPAIR_*)
+  with "DENY only on clear violation" (a cautious model could otherwise
+  block the unfamiliar PAY_ORDER confirm); new few-shots: "pay my order" →
+  prepare_pay_order, and an ALLOW example for a PAY_ORDER confirm review;
+  frontend confirm + audit prepare-repair calls get a 70s axios timeout
+  (they embed a synchronous safety-model call; global default is 15s).
+  Deployments MUST pull, rebuild the backend AND reseed the DB to get the
+  payment flow + prompts.
 - 2026-07-09: frontend/node_modules is NOT installed (root disk was at 99%;
   ~210MB free after cleaning caches). `npm run dev`/`vite build` need
   `npm install` first (~300MB — likely needs cleanup or the owner's RunPod

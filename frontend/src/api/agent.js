@@ -15,9 +15,11 @@ export const removeContextProduct = (id, productId) =>
 export const pinContextProduct = (id, productId, pinned) =>
   request.put(`/api/agent/sessions/${id}/context-products/${productId}/pin`, null, { params: { pinned } })
 
+// confirm runs a synchronous safety-model re-review server-side; give it more
+// than the provider timeout (up to 60s) so slow models don't look like errors
 export const confirmAction = (token, selectedProductIds) =>
   request.post(`/api/agent/actions/${token}/confirm`,
-    selectedProductIds ? { selectedProductIds } : null)
+    selectedProductIds ? { selectedProductIds } : null, { timeout: 70000 })
 export const cancelAction = (token) => request.post(`/api/agent/actions/${token}/cancel`)
 
 /**

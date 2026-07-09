@@ -54,6 +54,8 @@ export const auditRuns = (params) => request.get('/api/admin/agent/audit/runs', 
 export const auditAlerts = (params) => request.get('/api/admin/agent/audit/alerts', { params })
 export const auditActions = (params) => request.get('/api/admin/agent/audit/actions', { params })
 export const auditRunNow = () => request.post('/api/admin/agent/audit/run-now')
-export const auditPrepareRepair = (id) => request.post(`/api/admin/agent/audit/alerts/${id}/prepare-repair`)
+// prepare-repair consults the safety model server-side; allow for slow providers
+export const auditPrepareRepair = (id) =>
+  request.post(`/api/admin/agent/audit/alerts/${id}/prepare-repair`, null, { timeout: 70000 })
 export const auditRepair = (id, token) => request.post(`/api/admin/agent/audit/alerts/${id}/repair`, { token })
 export const auditDismiss = (id) => request.post(`/api/admin/agent/audit/alerts/${id}/dismiss`)
