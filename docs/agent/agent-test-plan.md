@@ -93,7 +93,15 @@ runtime path be exercised deterministically with `curl`/Python.
 - discrepancy fixed by hand before repair → prepare refused, alert STALE;
 - dismiss closes an alert without repairing.
 
+### 11. Payment loop (revision 2026-07-09)
+- confirmed checkout returns a chained PAYMENT_CONFIRM followUp card (fresh
+  PAY_ORDER token, pending in the session pack → reload-safe);
+- confirming it transitions the order PENDING_PAYMENT→PENDING_SHIPMENT via
+  OrderService.pay; replay and foreign-user confirms rejected;
+- "pay my order" via chat: prepare_pay_order targets the latest unpaid order
+  and its card confirms the same way.
+
 ## Regression
 `e2e_test.py` (existing 53-check suite) must still pass after backend changes.
-`agent_e2e_test.py` automates suites 2–10 against the mock server (suite 10
+`agent_e2e_test.py` automates suites 2–11 against the mock server (suite 10
 injects discrepancies with the local `mariadb` CLI).

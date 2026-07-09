@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent runtime e2e test (suites 2-10 of docs/agent/agent-test-plan.md).
+"""Agent runtime e2e test (suites 2-11 of docs/agent/agent-test-plan.md).
 
 Prerequisites:
   - freshly seeded DB (mariadb mall < database/schema.sql && ... data.sql)
@@ -468,6 +468,52 @@ dis_alert = next((a for a in alerts if a["checkName"] == "sales_undercount"
 r = call("POST", f"/api/admin/agent/audit/alerts/{dis_alert['id']}/dismiss", admin)
 check("s10 dismiss closes without repair", r["code"] == 200, r)
 db_exec("UPDATE product SET sales = 412 WHERE id = 13")
+
+# ---------------------------------------------------------------- suite 11: payment loop
+db_exec("DELETE FROM cart WHERE user_id = 2")
+call("POST", "/api/cart", user, {"productId": 16, "quantity": 1})
+sid11 = new_session(user)
+_, ev = run_message(user, sid11, "MOCK:CHECKOUT buy the chocolates")
+preview = components(ev, "CHECKOUT_PREVIEW")[0]
+r = call("POST", f"/api/agent/actions/{preview['token']}/confirm", user)
+follow = (r.get("data") or {}).get("followUp") or {}
+check("s11 confirmed checkout chains a payment card",
+      r["code"] == 200 and follow.get("type") == "PAYMENT_CONFIRM"
+      and follow.get("token") and follow.get("orderNo"), r)
+order_id = r["data"]["order"]["id"]
+state11 = call("GET", f"/api/agent/sessions/{sid11}/state", user)["data"]
+check("s11 payment card pending in session state (reload-safe)",
+      any(c.get("type") == "PAYMENT_CONFIRM" and c.get("token") == follow["token"]
+          for c in state11.get("lastComponents", [])),
+      [c.get("type") for c in state11.get("lastComponents", [])])
+r2 = call("POST", f"/api/agent/actions/{follow['token']}/confirm", u2)
+check("s11 foreign user's payment confirm rejected", r2["code"] != 200, r2)
+r2 = call("POST", f"/api/agent/actions/{follow['token']}/confirm", user)
+detail = call("GET", f"/api/orders/{order_id}", user)["data"]
+check("s11 confirmed payment transitions the order to PENDING_SHIPMENT",
+      r2["code"] == 200 and detail["status"] == "PENDING_SHIPMENT",
+      (r2["code"], detail.get("status")))
+r3 = call("POST", f"/api/agent/actions/{follow['token']}/confirm", user)
+check("s11 payment token single-use", r3["code"] != 200, r3)
+
+# pay an existing unpaid order from chat (prepare_pay_order)
+call("POST", "/api/cart", user, {"productId": 19, "quantity": 1})
+sid11b = new_session(user)
+_, ev = run_message(user, sid11b, "MOCK:CHECKOUT notebooks")
+preview = components(ev, "CHECKOUT_PREVIEW")[0]
+r = call("POST", f"/api/agent/actions/{preview['token']}/confirm", user)
+oid2 = r["data"]["order"]["id"]
+call("POST", f"/api/agent/actions/{r['data']['followUp']['token']}/cancel", user)
+_, ev = run_message(user, sid11b, "MOCK:PAY pay my latest order now")
+pays = components(ev, "PAYMENT_CONFIRM")
+check("s11 prepare_pay_order targets the latest unpaid order",
+      any(p.get("orderId") == oid2 and p.get("token") for p in pays), ui_update(ev))
+tok11 = next(p["token"] for p in pays if p.get("orderId") == oid2)
+r = call("POST", f"/api/agent/actions/{tok11}/confirm", user)
+detail = call("GET", f"/api/orders/{oid2}", user)["data"]
+check("s11 chat-initiated payment executes OrderService.pay",
+      r["code"] == 200 and detail["status"] == "PENDING_SHIPMENT",
+      (r["code"], detail.get("status")))
 
 # ---------------------------------------------------------------- summary
 print(f"\n{len(passed)} passed, {len(failed)} failed")

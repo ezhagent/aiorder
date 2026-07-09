@@ -230,6 +230,7 @@ export default {
       confirmSelected: 'Confirm ({n})',
       selectHint: 'Tick the products you want — you can also keep chatting to adjust, then confirm.',
       cancel: 'Cancel',
+      back: 'Back',
       done: 'Done',
       cancelled: 'Cancelled',
       addedToCart: 'Added to cart'
@@ -249,6 +250,16 @@ export default {
       viewOrders: 'View orders',
       confirmTitle: 'Place this order?',
       confirmText: 'The order total is {total}. This creates a real order.'
+    },
+    pay: {
+      title: 'Pay for your order?',
+      order: 'Order',
+      total: 'Total:',
+      payNow: 'Pay now',
+      notNow: 'Not now',
+      armedText: 'Pay {total} now? This is a simulated payment.',
+      confirmYes: 'Confirm payment',
+      paid: 'Payment completed'
     },
     context: {
       button: 'AI context',

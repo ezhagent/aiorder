@@ -11,7 +11,7 @@ Single source of truth for action risk. The table is deterministic code
 |--------|-------|------|
 | LOW    | search_products, compare_products, get_product_detail, get_current_context, get_my_orders, get_order_status | auto-execute; no Safety model call |
 | MEDIUM | prepare_add_to_cart (1–6 products per card; → add_to_cart, remove_from_cart, change_cart_quantity, favorite/unfavorite when added) | Safety review + user confirmation (checkbox selection + one click) + confirm-time re-review |
-| HIGH   | prepare_checkout (→ create_order, simulate_payment), cancel_order, confirm_receipt; REPAIR_* audit fixes (admin) | Safety review + strong confirmation (explicit preview + confirm click) + confirm-time re-review |
+| HIGH   | prepare_checkout (→ create_order), prepare_pay_order (→ simulate_payment; also auto-chained after a confirmed checkout), cancel_order, confirm_receipt; REPAIR_* audit fixes (admin) | Safety review + strong confirmation (explicit preview + two-step in-chat confirm) + confirm-time re-review |
 
 Core rule (invariant, enforced by there being no other execution path):
 

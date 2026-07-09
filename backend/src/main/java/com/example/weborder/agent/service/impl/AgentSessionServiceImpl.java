@@ -247,6 +247,20 @@ public class AgentSessionServiceImpl implements AgentSessionService {
         }
     }
 
+    @Override
+    public void addPendingAction(Long userId, Long sessionId, Map<String, Object> component) {
+        try {
+            AgentSession session = getOwn(userId, sessionId);
+            ContextPack pack = loadPack(session);
+            List<Map<String, Object>> pending = new java.util.ArrayList<>(pack.getPendingActions());
+            pending.add(component);
+            pack.setPendingActions(pending);
+            savePack(session, pack);
+        } catch (Exception e) {
+            log.warn("addPendingAction failed for session {}: {}", sessionId, e.getMessage());
+        }
+    }
+
     /** agent_context_product is the source of truth for pinned ids in the pack */
     private void syncPinned(Long sessionId, ContextPack pack) {
         pack.setPinnedProductIds(contextProducts(sessionId).stream()

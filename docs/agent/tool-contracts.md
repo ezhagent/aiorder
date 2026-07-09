@@ -73,6 +73,13 @@ ACTION_CONFIRM items.
 Returns: `{type:CHECKOUT_PREVIEW, action:CREATE_ORDER, token, items:[…],
 totalAmount, address}`.
 
+### prepare_pay_order  (HIGH)
+Args: `orderId?` — omitted = the user's most recent PENDING_PAYMENT order.
+Validates ownership + payable status (same "no payable order" message for
+foreign and missing ids — no existence leak), then mints a PAY_ORDER token.
+Returns: `{type:PAYMENT_CONFIRM, action:PAY_ORDER, token, orderId, orderNo,
+totalAmount}`.
+
 ## Confirm execution (outside the model loop)
 
 `POST /api/agent/actions/{token}/confirm` — body optional
@@ -88,9 +95,17 @@ mints a superseding token). Order of operations:
    adjust and retry; model unavailable → proceed, deterministic checks rule);
 4. token consumed atomically (concurrent double-click loses here);
 5. execution in one transaction through the normal service
-   (`CartService.add` per item / cart-routing + `OrderService.create`);
+   (`CartService.add` per item / cart-routing + `OrderService.create` /
+   `OrderService.pay` for PAY_ORDER — its PENDING_PAYMENT→PENDING_SHIPMENT
+   transition makes replays fail cleanly);
 6. `agent_action_log` row (EXECUTED/FAILED) + session pack updated
    (pending card settled, outcome visible to the next orchestrator turn).
+
+A confirmed CREATE_ORDER additionally chains the payment step: the response
+carries a `followUp` PAYMENT_CONFIRM card (fresh PAY_ORDER token, also stored
+as a pending action in the session pack), so the chat flows
+checkout → confirm → "pay now?" without asking the model again. Its confirm
+passes through the exact same gate above.
 
 `…/cancel` discards the token and settles the card as cancelled.
 

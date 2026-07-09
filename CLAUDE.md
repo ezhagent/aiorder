@@ -33,7 +33,7 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (70 checks, suites 2-10 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (77 checks, suites 2-11 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
   mutates data (cart, orders, agent provider/slot config, audit alerts; suite 10
@@ -88,6 +88,17 @@
 - 2026-07-09: AgentRun.emit sets terminal=true BEFORE flushing the terminal
   SSE event — otherwise a client that posts the next message immediately
   after RUN_COMPLETED hits a spurious 409 on this slow 1-core box.
+- 2026-07-09 (owner feedback): payment now works through the agent —
+  prepare_pay_order (HIGH) + PAY_ORDER confirm via OrderService.pay, and a
+  confirmed checkout auto-chains a PAYMENT_CONFIRM followUp card (token in
+  the confirm response AND in the session pack, so it survives reloads).
+  All confirm cards (add-to-cart / checkout / payment) now render INSIDE the
+  chat as AI dialogue bubbles (store attaches them to assistant messages);
+  the workspace pane keeps only grids/comparisons. HIGH-risk cards use an
+  inline two-step confirm instead of the ElMessageBox modal. NOTE: the
+  orchestrator prompt gained a payment paragraph in data.sql — existing DBs
+  need a reseed (or edit the prompt in Admin → Agent settings) to teach a
+  real model about prepare_pay_order.
 - 2026-07-09: frontend/node_modules is NOT installed (root disk was at 99%;
   ~210MB free after cleaning caches). `npm run dev`/`vite build` need
   `npm install` first (~300MB — likely needs cleanup or the owner's RunPod

@@ -14,6 +14,7 @@ strings (MOCK:XXX) in the last real user message:
                 the confirm-time review denies qty == 5 (see below)
   MOCK:DENY     prepare_add_to_cart(quantity=6); safety mock denies qty >= 6
   MOCK:CHECKOUT prepare_checkout(from cart) -> checkout preview
+  MOCK:PAY      prepare_pay_order (latest unpaid order) -> payment card
   MOCK:BADARGS  search_products(maxPrice="cheap") then corrected retry
   MOCK:BADTOOL  calls misspelled tool "search_product" (repair_tool_selection)
   MOCK:BADJSON  non-JSON final answer, valid JSON only after strict reprompt
@@ -121,6 +122,7 @@ def orchestrate(marker, messages):
             "MOCK:CARTFIVE": ("prepare_add_to_cart", {"productId": 3, "quantity": 5}),
             "MOCK:DENY": ("prepare_add_to_cart", {"productId": 3, "quantity": 6}),
             "MOCK:CHECKOUT": ("prepare_checkout", {}),
+            "MOCK:PAY": ("prepare_pay_order", {}),
             "MOCK:BADARGS": ("search_products", {"keyword": "earbuds",
                                                  "maxPrice": "cheap"}),
             "MOCK:BADTOOL": ("search_product", {"keyword": "earbuds"}),
@@ -135,7 +137,8 @@ def orchestrate(marker, messages):
                                        {"keyword": "earbuds", "maxPrice": 500})])
     if marker == "MOCK:DENY" and last_tool_error(messages):
         return final("Sorry, that action was blocked by the safety policy.")
-    if marker in ("MOCK:CART", "MOCK:CARTMULTI", "MOCK:CARTFIVE", "MOCK:CHECKOUT"):
+    if marker in ("MOCK:CART", "MOCK:CARTMULTI", "MOCK:CARTFIVE", "MOCK:CHECKOUT",
+                  "MOCK:PAY"):
         return final("Please confirm the prepared action below.", [SUGGEST])
     if marker == "MOCK:COMPARE":
         return final("Here is a side-by-side laptop comparison.",

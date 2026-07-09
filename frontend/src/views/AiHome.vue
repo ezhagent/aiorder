@@ -52,9 +52,15 @@
             v-for="(m, i) in agent.messages"
             :key="i"
             class="bubble"
-            :class="m.role"
+            :class="[m.role, { 'has-cards': m.actions?.length }]"
           >
-            {{ m.content }}
+            <div v-if="m.content" class="bubble-text">{{ m.content }}</div>
+            <!-- confirmation cards: the AI asks right inside the dialogue -->
+            <AgentComponentList
+              v-if="m.actions?.length"
+              class="bubble-cards"
+              :components="m.actions"
+            />
           </div>
           <div v-if="agent.running" class="bubble assistant status-bubble">
             <el-icon class="is-loading"><Loading /></el-icon>
@@ -260,6 +266,13 @@ onMounted(() => {
   background: #f4f4f5;
   color: #303133;
   border-bottom-left-radius: 2px;
+}
+.bubble.has-cards {
+  max-width: 100%;
+  width: 100%;
+}
+.bubble-text + .bubble-cards {
+  margin-top: 10px;
 }
 .status-bubble {
   display: flex;

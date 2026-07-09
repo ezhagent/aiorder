@@ -230,6 +230,7 @@ export default {
       confirmSelected: '确认（{n}）',
       selectHint: '勾选需要的商品——也可以继续对话调整，然后再确认。',
       cancel: '取消',
+      back: '返回',
       done: '已完成',
       cancelled: '已取消',
       addedToCart: '已加入购物车'
@@ -249,6 +250,16 @@ export default {
       viewOrders: '查看订单',
       confirmTitle: '确认下单？',
       confirmText: '订单金额为 {total}，确认后将创建真实订单。'
+    },
+    pay: {
+      title: '支付订单？',
+      order: '订单',
+      total: '合计：',
+      payNow: '立即支付',
+      notNow: '暂不支付',
+      armedText: '确认支付 {total}？（模拟支付）',
+      confirmYes: '确认支付',
+      paid: '支付完成'
     },
     context: {
       button: 'AI 上下文',

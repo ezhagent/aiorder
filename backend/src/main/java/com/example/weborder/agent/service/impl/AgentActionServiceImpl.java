@@ -53,8 +53,8 @@ public class AgentActionServiceImpl implements AgentActionService {
             throw new BusinessException("error.agent.action.notfound");
         }
         List<JsonNode> items = selectItems(payload, selectedProductIds);
-        RiskLevel risk = "CREATE_ORDER".equals(pending.action())
-                ? RiskLevel.HIGH : RiskLevel.MEDIUM;
+        RiskLevel risk = "ADD_TO_CART".equals(pending.action())
+                ? RiskLevel.MEDIUM : RiskLevel.HIGH;
 
         // safety re-check of the final (possibly adjusted) selection
         ObjectNode finalPayload = payload.deepCopy();
@@ -75,6 +75,8 @@ public class AgentActionServiceImpl implements AgentActionService {
                 case "ADD_TO_CART" -> executor.addToCart(userId, items);
                 case "CREATE_ORDER" -> executor.createOrder(userId,
                         payload.get("addressId").asLong(), items);
+                case "PAY_ORDER" -> executor.payOrder(userId,
+                        payload.get("orderId").asLong());
                 default -> throw new BusinessException("error.agent.action.notfound");
             };
         } catch (BusinessException e) {
@@ -84,7 +86,39 @@ public class AgentActionServiceImpl implements AgentActionService {
         record(pending, userId, finalPayload.toString(), toJson(result),
                 safety.decision(), "EXECUTED");
         settle(pending, userId, "confirmed", result);
+
+        // a created order still needs payment: chain a prepared payment card
+        // (its confirm runs the same safety re-review + one-time token gate)
+        if ("CREATE_ORDER".equals(pending.action())
+                && result.get("order") instanceof com.example.weborder.vo.OrderVO order) {
+            Map<String, Object> followUp = preparePaymentCard(userId,
+                    pending.sessionId(), order);
+            Map<String, Object> withFollowUp = new LinkedHashMap<>(result);
+            withFollowUp.put("followUp", followUp);
+            return withFollowUp;
+        }
         return result;
+    }
+
+    /** mint the PAY_ORDER card for a freshly created order and keep it pending */
+    private Map<String, Object> preparePaymentCard(Long userId, Long sessionId,
+                                                   com.example.weborder.vo.OrderVO order) {
+        ObjectNode payload = mapper.createObjectNode();
+        payload.put("orderId", order.getId());
+        ActionTokenService.PendingAction pending = actionTokens.mint(
+                userId, sessionId, "PAY_ORDER", payload.toString());
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("type", "PAYMENT_CONFIRM");
+        card.put("action", "PAY_ORDER");
+        card.put("token", pending.token());
+        card.put("orderId", order.getId());
+        card.put("orderNo", order.getOrderNo());
+        card.put("totalAmount", order.getTotalAmount());
+        card.put("expiresInSeconds", ActionTokenService.TTL_SECONDS);
+        if (sessionId != null) {
+            sessionService.addPendingAction(userId, sessionId, card);
+        }
+        return card;
     }
 
     @Override
@@ -108,6 +142,9 @@ public class AgentActionServiceImpl implements AgentActionService {
      * altered client-side; changing them requires asking the assistant again.
      */
     private List<JsonNode> selectItems(ObjectNode payload, List<Long> selectedProductIds) {
+        if (!payload.has("items")) {
+            return List.of(); // item-less action (PAY_ORDER): nothing to select
+        }
         List<JsonNode> items = new ArrayList<>();
         List<Long> preparedIds = new ArrayList<>();
         for (JsonNode item : payload.path("items")) {

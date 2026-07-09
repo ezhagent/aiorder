@@ -35,12 +35,15 @@ Components (all plain Spring beans, no new frameworks):
 | `UiProtocolAssembler`| hydrates component product IDs from MySQL |
 
 Pending confirmations are part of the session: unexpired ACTION_CONFIRM /
-CHECKOUT_PREVIEW cards are stored in the context pack, re-emitted with every
-turn (and by the state endpoint after a reload), summarized for the
-orchestrator as `pendingConfirmations`, and superseded (old token cancelled)
-when a new prepare result of the same action arrives. Settled outcomes appear
-as `recentActionOutcomes`, so the model never has to guess whether the user
-actually confirmed.
+CHECKOUT_PREVIEW / PAYMENT_CONFIRM cards are stored in the context pack,
+re-emitted with every turn (and by the state endpoint after a reload),
+summarized for the orchestrator as `pendingConfirmations`, and superseded
+(old token cancelled) when a new prepare result of the same action arrives.
+Settled outcomes appear as `recentActionOutcomes`, so the model never has to
+guess whether the user actually confirmed. The frontend renders these cards
+inside the conversation as assistant dialogue boxes (the workspace pane shows
+only grids and comparisons); a confirmed checkout chains its PAYMENT_CONFIRM
+card without another model call.
 
 ## 2. The three-model call sequence (§23.1 Q1–Q8)
 

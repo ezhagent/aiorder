@@ -361,9 +361,10 @@ public class AgentOrchestrator {
             }
             collectResultIds(result, seenIds);
             // confirm cards and previews (incl. tokenless ones like a missing
-            // address) render as workspace components
+            // address) render as chat components
             String type = result.path("type").asText("");
-            if ("ACTION_CONFIRM".equals(type) || "CHECKOUT_PREVIEW".equals(type)) {
+            if ("ACTION_CONFIRM".equals(type) || "CHECKOUT_PREVIEW".equals(type)
+                    || "PAYMENT_CONFIRM".equals(type)) {
                 run.getActionResults().add(result);
             }
             trace(run, TraceService.Step.builder()
@@ -471,13 +472,22 @@ public class AgentOrchestrator {
                 ObjectNode entry = pending.addObject();
                 entry.put("action", String.valueOf(
                         component.getOrDefault("action", component.get("type"))));
+                if (component.get("orderNo") != null) {
+                    entry.put("orderNo", String.valueOf(component.get("orderNo")));
+                }
+                if (component.get("totalAmount") != null) {
+                    entry.put("totalAmount", String.valueOf(component.get("totalAmount")));
+                }
                 JsonNode items = mapper.valueToTree(component.get("items"));
-                ArrayNode compact = entry.putArray("items");
-                for (JsonNode item : items) {
-                    ObjectNode line = compact.addObject();
-                    line.put("productId", item.path("id").asLong(item.path("productId").asLong()));
-                    line.put("name", item.path("name").asText(null));
-                    line.put("quantity", item.path("quantity").asInt(1));
+                if (items != null && items.isArray()) {
+                    ArrayNode compact = entry.putArray("items");
+                    for (JsonNode item : items) {
+                        ObjectNode line = compact.addObject();
+                        line.put("productId",
+                                item.path("id").asLong(item.path("productId").asLong()));
+                        line.put("name", item.path("name").asText(null));
+                        line.put("quantity", item.path("quantity").asInt(1));
+                    }
                 }
             }
         }

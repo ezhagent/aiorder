@@ -57,8 +57,20 @@
           {{ $t('agent.checkout.viewOrders') }}
         </el-button>
       </div>
+      <!-- HIGH risk: inline two-step confirmation, right inside the dialogue -->
+      <div v-else-if="armed" class="checkout-armed">
+        <span>{{ $t('agent.checkout.confirmText', { total: formatPrice(selectedTotal) }) }}</span>
+        <div class="action-buttons">
+          <el-button type="danger" :loading="busy" @click="onConfirm">
+            {{ $t('agent.checkout.placeOrder') }}
+          </el-button>
+          <el-button :disabled="busy" @click="armed = false">
+            {{ $t('agent.action.back') }}
+          </el-button>
+        </div>
+      </div>
       <div v-else class="action-buttons">
-        <el-button type="danger" :loading="busy" :disabled="picked.length === 0" @click="onConfirm">
+        <el-button type="danger" :disabled="picked.length === 0" @click="armed = true">
           {{ $t('agent.checkout.placeOrder') }}
         </el-button>
         <el-button :disabled="busy" @click="onCancel">
@@ -71,7 +83,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { formatPrice } from '../../utils/format'
 import { useAgentStore } from '../../stores/agent'
@@ -80,6 +92,7 @@ const props = defineProps({ component: { type: Object, required: true } })
 const { t } = useI18n()
 const agent = useAgentStore()
 const busy = ref(false)
+const armed = ref(false)
 
 const picked = ref([])
 watch(
@@ -100,24 +113,15 @@ const selectedTotal = computed(() =>
     .reduce((sum, i) => sum + Number(i.subtotal || 0), 0)
 )
 
-// HIGH-risk action: strong confirmation dialog before the real call.
 // The backend re-computes the total from DB prices for the selected items.
 async function onConfirm() {
-  try {
-    await ElMessageBox.confirm(
-      t('agent.checkout.confirmText', { total: formatPrice(selectedTotal.value) }),
-      t('agent.checkout.confirmTitle'),
-      { type: 'warning', confirmButtonText: t('agent.checkout.placeOrder') }
-    )
-  } catch {
-    return
-  }
   busy.value = true
   try {
     await agent.confirm(props.component.token, picked.value)
     ElMessage.success(t('agent.checkout.placed'))
   } finally {
     busy.value = false
+    armed.value = false
   }
 }
 
@@ -160,6 +164,13 @@ async function onCancel() {
 }
 .address-btn {
   margin-top: 8px;
+}
+.checkout-armed {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: #c45656;
 }
 .action-settled {
   display: flex;

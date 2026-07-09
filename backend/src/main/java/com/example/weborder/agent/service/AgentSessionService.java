@@ -45,4 +45,11 @@ public interface AgentSessionService {
      */
     void settlePendingAction(Long userId, Long sessionId, String token,
                              Map<String, Object> outcome);
+
+    /**
+     * Adds a confirm card minted OUTSIDE a run (e.g. the payment card chained
+     * after a confirmed checkout) to the pack's pending list so it survives
+     * turns and reloads. Best-effort — never throws.
+     */
+    void addPendingAction(Long userId, Long sessionId, Map<String, Object> component);
 }

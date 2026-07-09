@@ -230,6 +230,7 @@ export default {
       confirmSelected: '確認（{n}）',
       selectHint: '必要な商品にチェックを入れてください。会話を続けて調整してから確認することもできます。',
       cancel: 'キャンセル',
+      back: '戻る',
       done: '完了',
       cancelled: 'キャンセル済み',
       addedToCart: 'カートに追加しました'
@@ -249,6 +250,16 @@ export default {
       viewOrders: '注文を見る',
       confirmTitle: 'この注文を確定しますか？',
       confirmText: '注文金額は {total} です。確定すると実際の注文が作成されます。'
+    },
+    pay: {
+      title: '注文を支払いますか？',
+      order: '注文',
+      total: '合計：',
+      payNow: '今すぐ支払う',
+      notNow: 'あとで',
+      armedText: '{total} を支払いますか？（模擬支払い）',
+      confirmYes: '支払いを確定',
+      paid: '支払いが完了しました'
     },
     context: {
       button: 'AIコンテキスト',

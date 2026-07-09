@@ -20,6 +20,10 @@ const STATUS_EVENTS = [
   'TOOL_EXECUTING', 'TOOL_RESULT', 'RECOVERING', 'RESPONSE_GENERATING'
 ]
 
+// confirmation cards render inside the conversation as AI dialogue boxes;
+// everything else (grids, comparisons) stays in the workspace pane
+const ACTION_TYPES = ['ACTION_CONFIRM', 'CHECKOUT_PREVIEW', 'PAYMENT_CONFIRM']
+
 export const useAgentStore = defineStore('agent', {
   state: () => ({
     sessionId: Number(localStorage.getItem('agentSessionId')) || null,
@@ -57,7 +61,18 @@ export const useAgentStore = defineStore('agent', {
           fetchSessionState(this.sessionId)
         ])
         this.messages = detail.messages.map((m) => ({ role: m.role, content: m.content }))
-        this.applyComponents(state.lastComponents || [])
+        const { suggested, actions, rest } = this.splitComponents(state.lastComponents || [])
+        this.suggested = suggested
+        this.components = rest
+        // pending confirm cards reattach to the tail of the conversation
+        if (actions.length) {
+          const last = this.messages[this.messages.length - 1]
+          if (last && last.role === 'assistant') {
+            last.actions = actions
+          } else {
+            this.messages.push({ role: 'assistant', content: '', actions })
+          }
+        }
         await this.loadContextProducts()
       } catch {
         // stale/foreign session id — start fresh
@@ -103,8 +118,11 @@ export const useAgentStore = defineStore('agent', {
       }
       const handlers = Object.fromEntries(STATUS_EVENTS.map((e) => [e, statusHandler]))
       handlers.UI_UPDATE = (data) => {
-        this.messages.push({ role: 'assistant', content: data.message })
-        this.applyComponents(data.components || [])
+        const { suggested, actions, rest } = this.splitComponents(data.components || [])
+        this.suggested = suggested
+        this.components = rest
+        // the assistant "speaks" its confirm cards inside the chat bubble
+        this.messages.push({ role: 'assistant', content: data.message, actions })
       }
       handlers.RUN_COMPLETED = () => this.finishRun()
       handlers.RUN_FAILED = (data) => {
@@ -135,22 +153,40 @@ export const useAgentStore = defineStore('agent', {
       }
     },
 
-    applyComponents(components) {
-      this.suggested =
-        components.find((c) => c.type === 'SUGGESTED_QUESTIONS')?.questions || []
-      this.components = components.filter((c) => c.type !== 'SUGGESTED_QUESTIONS')
+    splitComponents(components) {
+      return {
+        suggested: components.find((c) => c.type === 'SUGGESTED_QUESTIONS')?.questions || [],
+        actions: components.filter((c) => ACTION_TYPES.includes(c.type)),
+        rest: components.filter(
+          (c) => c.type !== 'SUGGESTED_QUESTIONS' && !ACTION_TYPES.includes(c.type)
+        )
+      }
     },
 
-    /** replace a confirmed/cancelled action card in place */
+    /** replace a confirmed/cancelled action card in place (chat + workspace) */
     settleAction(token, outcome) {
       this.components = this.components.map((c) =>
         c.token === token ? { ...c, settled: outcome } : c
+      )
+      this.messages = this.messages.map((m) =>
+        m.actions?.some((c) => c.token === token)
+          ? {
+              ...m,
+              actions: m.actions.map((c) =>
+                c.token === token ? { ...c, settled: outcome } : c
+              )
+            }
+          : m
       )
     },
 
     async confirm(token, selectedProductIds) {
       const result = await confirmAction(token, selectedProductIds)
       this.settleAction(token, 'confirmed')
+      // a confirmed checkout chains a payment card: new AI dialogue box
+      if (result?.followUp) {
+        this.messages.push({ role: 'assistant', content: '', actions: [result.followUp] })
+      }
       return result
     },
 

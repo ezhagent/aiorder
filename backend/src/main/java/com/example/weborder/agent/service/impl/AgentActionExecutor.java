@@ -50,6 +50,14 @@ public class AgentActionExecutor {
         return Map.of("action", "CREATE_ORDER", "order", order);
     }
 
+    @Transactional
+    public Map<String, Object> payOrder(Long userId, Long orderId) {
+        // ownership + PENDING_PAYMENT transition enforced by OrderService.pay
+        orderService.pay(userId, orderId);
+        OrderVO order = orderService.detail(userId, orderId);
+        return Map.of("action", "PAY_ORDER", "order", order);
+    }
+
     /**
      * Select exactly the confirmed items in the cart, then let
      * OrderService.create consume them with its full validation.
