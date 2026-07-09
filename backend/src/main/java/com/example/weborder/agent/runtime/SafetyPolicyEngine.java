@@ -3,7 +3,6 @@ package com.example.weborder.agent.runtime;
 import com.example.weborder.agent.gateway.ChatMessage;
 import com.example.weborder.agent.gateway.ChatResult;
 import com.example.weborder.agent.gateway.ModelGateway;
-import com.example.weborder.agent.gateway.ModelGatewayException;
 import com.example.weborder.agent.tool.RiskLevel;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,8 +58,10 @@ public class SafetyPolicyEngine {
                     "PROPOSED_ACTION: " + proposal, riskLevel);
             run.getModelCalls().incrementAndGet();
             return decision;
-        } catch (ModelGatewayException e) {
-            log.warn("safety model unavailable, failing closed: {}", e.getMessage());
+        } catch (Exception e) {
+            // any safety-model trouble (gateway, config, parsing) fails closed
+            // — it must never abort the run or leak as a server error
+            log.warn("safety review failed, failing closed: {}", e.toString());
             return new SafetyDecision("REQUIRE_CONFIRMATION", riskLevel,
                     "SAFETY_UNAVAILABLE", false);
         }
@@ -93,9 +94,12 @@ public class SafetyPolicyEngine {
             }
             return new SafetyDecision("ALLOW", riskLevel, decision.reasonCode(),
                     decision.modelConsulted());
-        } catch (ModelGatewayException e) {
-            log.warn("safety model unavailable at confirm time, proceeding on "
-                    + "deterministic validation: {}", e.getMessage());
+        } catch (Exception e) {
+            // the user has explicitly confirmed and the business service
+            // re-validates everything; a broken safety model must never turn
+            // the confirm click into a server error
+            log.warn("safety review failed at confirm time, proceeding on "
+                    + "deterministic validation: {}", e.toString());
             return new SafetyDecision("ALLOW", riskLevel, "SAFETY_UNAVAILABLE", false);
         }
     }

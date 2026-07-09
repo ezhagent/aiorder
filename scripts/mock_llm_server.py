@@ -15,6 +15,7 @@ strings (MOCK:XXX) in the last real user message:
   MOCK:DENY     prepare_add_to_cart(quantity=6); safety mock denies qty >= 6
   MOCK:CHECKOUT prepare_checkout(from cart) -> checkout preview
   MOCK:PAY      prepare_pay_order (latest unpaid order) -> payment card
+  MOCK:CTX      echoes which context fields reached the system prompt
   MOCK:BADARGS  search_products(maxPrice="cheap") then corrected retry
   MOCK:BADTOOL  calls misspelled tool "search_product" (repair_tool_selection)
   MOCK:BADJSON  non-JSON final answer, valid JSON only after strict reprompt
@@ -101,6 +102,11 @@ def orchestrate(marker, messages):
 
     if marker == "MOCK:CHAT":
         return final("Hello! Ask me about products, orders or checkout.")
+    if marker == "MOCK:CTX":
+        system = messages[0].get("content", "") if messages else ""
+        fields = [f for f in ("unpaidOrders", "pendingConfirmations",
+                              "recentActionOutcomes") if f in system]
+        return final("CTX:" + ",".join(fields))
     if marker == "MOCK:BOMB":
         return completion(tool_calls=[("search_products", {"keyword": "bomb"})])
     if marker == "MOCK:TIMEOUT":

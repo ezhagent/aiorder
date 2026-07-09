@@ -33,11 +33,11 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (77 checks, suites 2-11 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (81 checks, suites 2-12 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
-  mutates data (cart, orders, agent provider/slot config, audit alerts; suite 10
-  injects discrepancies via the local mariadb CLI); reseed afterwards.
+  mutates data (cart, orders, agent provider/slot config, audit alerts; suites
+  10/12 mutate rows via the local mariadb CLI); reseed afterwards.
 
 ## Decision log
 - 2026-07-07: Installed OpenJDK 17 + Maven + Git via apt (LTS versions from Debian
@@ -110,6 +110,19 @@
   (they embed a synchronous safety-model call; global default is 15s).
   Deployments MUST pull, rebuild the backend AND reseed the DB to get the
   payment flow + prompts.
+- 2026-07-09 (owner report: "pay now in chat → Internal server error"): three
+  fixes. (1) ModelGateway wraps provider-config failures (undecryptable API
+  key after an AGENT_MASTER_KEY change, bad URL) in ModelGatewayException —
+  they used to escape as raw RuntimeExceptions and 500 the confirm endpoint,
+  because SafetyPolicyEngine only caught gateway errors; both review paths
+  now catch Exception (prepare fails closed, confirm proceeds on
+  deterministic validation — the user's click + service re-validation are
+  authoritative). (2) safety_decision columns were VARCHAR(30) but now store
+  "DECISION:REASON" — DENY rows silently failed to insert (data too long);
+  widened to 60 + clamped. (3) unpaidOrders added to the model's context pack
+  and the prompt orders the model to call prepare_pay_order instead of
+  guessing (a real model refused "pay now" claiming no unpaid order existed
+  "in this session"). e2e suite 12 covers the broken-provider fail-safe.
 - 2026-07-09: frontend/node_modules is NOT installed (root disk was at 99%;
   ~210MB free after cleaning caches). `npm run dev`/`vite build` need
   `npm install` first (~300MB — likely needs cleanup or the owner's RunPod

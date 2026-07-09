@@ -63,7 +63,7 @@ public class AgentActionServiceImpl implements AgentActionService {
         SafetyPolicyEngine.SafetyDecision safety =
                 safetyEngine.reviewConfirmation(userId, pending.action(), finalPayload, risk);
         if (safety.denied()) {
-            record(pending, userId, finalPayload.toString(), null, safety.decision(), "DENIED");
+            record(pending, userId, finalPayload.toString(), null, decisionLabel(safety), "DENIED");
             throw new BusinessException(403, "error.agent.action.denied");
         }
 
@@ -74,30 +74,53 @@ public class AgentActionServiceImpl implements AgentActionService {
             result = switch (pending.action()) {
                 case "ADD_TO_CART" -> executor.addToCart(userId, items);
                 case "CREATE_ORDER" -> executor.createOrder(userId,
-                        payload.get("addressId").asLong(), items);
+                        requireId(payload, "addressId"), items);
                 case "PAY_ORDER" -> executor.payOrder(userId,
-                        payload.get("orderId").asLong());
+                        requireId(payload, "orderId"));
                 default -> throw new BusinessException("error.agent.action.notfound");
             };
         } catch (BusinessException e) {
-            record(pending, userId, finalPayload.toString(), null, safety.decision(), "FAILED");
+            record(pending, userId, finalPayload.toString(), null, decisionLabel(safety), "FAILED");
             throw e;
         }
         record(pending, userId, finalPayload.toString(), toJson(result),
-                safety.decision(), "EXECUTED");
+                decisionLabel(safety), "EXECUTED");
         settle(pending, userId, "confirmed", result);
 
         // a created order still needs payment: chain a prepared payment card
-        // (its confirm runs the same safety re-review + one-time token gate)
+        // (its confirm runs the same safety re-review + one-time token gate);
+        // best-effort — the order is already placed, so a card problem must
+        // not fail the confirm (the user can still say "pay my order")
         if ("CREATE_ORDER".equals(pending.action())
                 && result.get("order") instanceof com.example.weborder.vo.OrderVO order) {
-            Map<String, Object> followUp = preparePaymentCard(userId,
-                    pending.sessionId(), order);
-            Map<String, Object> withFollowUp = new LinkedHashMap<>(result);
-            withFollowUp.put("followUp", followUp);
-            return withFollowUp;
+            try {
+                Map<String, Object> followUp = preparePaymentCard(userId,
+                        pending.sessionId(), order);
+                Map<String, Object> withFollowUp = new LinkedHashMap<>(result);
+                withFollowUp.put("followUp", followUp);
+                return withFollowUp;
+            } catch (Exception e) {
+                log.warn("payment follow-up card failed for order {}: {}",
+                        order.getId(), e.toString());
+            }
         }
         return result;
+    }
+
+    /** e.g. "ALLOW:MOCK_CONFIRM_OK" — decision plus reason for the audit trail */
+    private String decisionLabel(SafetyPolicyEngine.SafetyDecision safety) {
+        String label = safety.decision() + ":" + safety.reasonCode();
+        // reason codes come from model output — clamp to the column width
+        return label.length() <= 60 ? label : label.substring(0, 60);
+    }
+
+    /** defensive payload read: a malformed pending payload must 4xx, not NPE */
+    private long requireId(ObjectNode payload, String field) {
+        long id = payload.path(field).asLong(0);
+        if (id <= 0) {
+            throw new BusinessException("error.agent.action.notfound");
+        }
+        return id;
     }
 
     /** mint the PAY_ORDER card for a freshly created order and keep it pending */

@@ -515,6 +515,42 @@ check("s11 chat-initiated payment executes OrderService.pay",
       r["code"] == 200 and detail["status"] == "PENDING_SHIPMENT",
       (r["code"], detail.get("status")))
 
+# the model must SEE unpaid orders in its context, or "pay now" gets guessed
+# away ("no unpaid order in this session"); seed order 3 is PENDING_PAYMENT
+sid11c = new_session(user)
+_, ev = run_message(user, sid11c, "MOCK:CTX what do you know")
+check("s11 context pack lists the user's unpaid orders for the model",
+      "unpaidOrders" in ui_update(ev).get("message", ""), ui_update(ev))
+
+# ------------------------------------------- suite 12: broken safety provider
+# a provider whose API key cannot be decrypted (e.g. AGENT_MASTER_KEY changed)
+# must degrade, never 500: prepare fails closed, confirm proceeds on the
+# deterministic checks
+call("POST", "/api/admin/agent/providers", admin,
+     {"providerName": "broken", "baseUrl": "http://127.0.0.1:9001/v1",
+      "apiKey": "sk-will-be-corrupted", "timeoutMs": 5000})
+brk = [p for p in call("GET", "/api/admin/agent/providers", admin)["data"]
+       if p["providerName"] == "broken"][0]
+db_exec(f"UPDATE agent_model_provider SET api_key_ciphertext='!corrupt!' WHERE id = {brk['id']}")
+call("PUT", "/api/admin/agent/model-slots/SAFETY_GUARDIAN", admin,
+     {"providerId": brk["id"], "modelName": "mock-1", "supportsTools": 1,
+      "supportsStructuredOutput": 1, "enabled": 1})
+sid12 = new_session(user)
+before12 = {i["productId"]: i["quantity"] for i in cart_items(user)}
+_, ev = run_message(user, sid12, "MOCK:CART earbuds please")
+confirms = components(ev, "ACTION_CONFIRM")
+check("s12 broken safety provider: prepare fails closed, card still appears",
+      bool(confirms and confirms[0].get("token")), ui_update(ev))
+r = call("POST", f"/api/agent/actions/{confirms[0]['token']}/confirm", user)
+check("s12 broken safety provider: confirm succeeds (no 500)",
+      r["code"] == 200, r)
+logs = call("GET", "/api/admin/agent/audit/actions?page=1&size=5", admin)["data"]["records"]
+check("s12 confirm logged as ALLOW:SAFETY_UNAVAILABLE (degraded, not blocked)",
+      any(l.get("safetyDecision") == "ALLOW:SAFETY_UNAVAILABLE"
+          and l["status"] == "EXECUTED" for l in logs),
+      [(l.get("safetyDecision"), l["status"]) for l in logs])
+set_slot(admin, "SAFETY_GUARDIAN", 1)  # back to the healthy mock provider
+
 # ---------------------------------------------------------------- summary
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 if failed:

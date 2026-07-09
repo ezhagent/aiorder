@@ -99,9 +99,19 @@ runtime path be exercised deterministically with `curl`/Python.
 - confirming it transitions the order PENDING_PAYMENT→PENDING_SHIPMENT via
   OrderService.pay; replay and foreign-user confirms rejected;
 - "pay my order" via chat: prepare_pay_order targets the latest unpaid order
-  and its card confirms the same way.
+  and its card confirms the same way;
+- the system prompt's context pack lists the user's unpaid orders
+  (MOCK:CTX echo) so a real model calls prepare_pay_order instead of
+  guessing "no unpaid order in this session".
+
+### 12. Broken safety provider (revision 2026-07-09)
+- safety slot pointed at a provider whose API key cannot be decrypted
+  (AGENT_MASTER_KEY changed / corrupted ciphertext): the prepare review fails
+  CLOSED (card still appears), the confirm proceeds on deterministic
+  validation (HTTP 200, never 500), and the action log records
+  ALLOW:SAFETY_UNAVAILABLE.
 
 ## Regression
 `e2e_test.py` (existing 53-check suite) must still pass after backend changes.
-`agent_e2e_test.py` automates suites 2–11 against the mock server (suite 10
-injects discrepancies with the local `mariadb` CLI).
+`agent_e2e_test.py` automates suites 2–12 against the mock server (suites 10
+and 12 mutate rows with the local `mariadb` CLI).

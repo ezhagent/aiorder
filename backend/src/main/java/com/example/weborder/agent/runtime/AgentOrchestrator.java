@@ -16,8 +16,11 @@ import com.example.weborder.agent.tool.ToolException;
 import com.example.weborder.agent.tool.ToolRegistry;
 import com.example.weborder.entity.AgentMessage;
 import com.example.weborder.entity.AgentSession;
+import com.example.weborder.entity.Order;
 import com.example.weborder.entity.Product;
+import com.example.weborder.enums.OrderStatus;
 import com.example.weborder.enums.ProductStatus;
+import com.example.weborder.mapper.OrderMapper;
 import com.example.weborder.mapper.ProductMapper;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -74,6 +77,7 @@ public class AgentOrchestrator {
     private final JsonSupport jsonSupport;
     private final MessageSource messageSource;
     private final ProductMapper productMapper;
+    private final OrderMapper orderMapper;
     private final ObjectMapper mapper;
 
     public void execute(AgentRun run) {
@@ -428,7 +432,7 @@ public class AgentOrchestrator {
         Map<String, String> vars = new LinkedHashMap<>();
         vars.put("responseLanguage", run.getResponseLanguage());
         vars.put("maxToolCalls", String.valueOf(AgentRun.MAX_TOOL_CALLS));
-        vars.put("contextPack", compactPack(pack));
+        vars.put("contextPack", compactPack(run, pack));
         String system = promptManager.render(orch.template(), vars,
                 promptManager.intentTags(run.getUserMessage()));
 
@@ -454,7 +458,7 @@ public class AgentOrchestrator {
     }
 
     /** reduced pack view for the prompt (lastUiPlan etc. excluded) */
-    private String compactPack(ContextPack pack) {
+    private String compactPack(AgentRun run, ContextPack pack) {
         ObjectNode node = mapper.createObjectNode();
         node.set("activeConstraints", mapper.valueToTree(pack.getActiveConstraints()));
         node.set("candidateProductIds", mapper.valueToTree(pack.getCandidateProductIds()));
@@ -462,6 +466,23 @@ public class AgentOrchestrator {
         node.set("rejectedProductIds", mapper.valueToTree(pack.getRejectedProductIds()));
         if (StringUtils.hasText(pack.getSessionSummary())) {
             node.put("sessionSummary", pack.getSessionSummary());
+        }
+        // the user's unpaid orders exist across ALL sessions — without this
+        // the model assumes "nothing to pay here" and never calls
+        // prepare_pay_order (observed with real providers)
+        List<Order> unpaid = orderMapper.selectList(new LambdaQueryWrapper<Order>()
+                .eq(Order::getUserId, run.getUserId())
+                .eq(Order::getStatus, OrderStatus.PENDING_PAYMENT)
+                .orderByDesc(Order::getId)
+                .last("LIMIT 3"));
+        if (!unpaid.isEmpty()) {
+            ArrayNode arr = node.putArray("unpaidOrders");
+            for (Order order : unpaid) {
+                ObjectNode entry = arr.addObject();
+                entry.put("orderId", order.getId());
+                entry.put("orderNo", order.getOrderNo());
+                entry.put("totalAmount", order.getTotalAmount().doubleValue());
+            }
         }
         // outstanding confirm cards, compact: the model must know a
         // confirmation is pending so it can adjust it (a new prepare call

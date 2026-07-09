@@ -121,12 +121,23 @@ public class ModelGateway {
     private ChatResult execute(AgentModelProvider provider, ObjectNode body) {
         String url = provider.getBaseUrl().replaceAll("/+$", "") + "/chat/completions";
         int timeoutMs = provider.getTimeoutMs() != null ? provider.getTimeoutMs() : 60000;
-        HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofMillis(timeoutMs))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()));
-        if (StringUtils.hasText(provider.getApiKeyCiphertext())) {
-            rb.header("Authorization", "Bearer " + crypto.decrypt(provider.getApiKeyCiphertext()));
+        // config problems (bad URL, undecryptable API key after an
+        // AGENT_MASTER_KEY change, …) must surface as gateway errors — every
+        // caller knows how to degrade from those, none expects a raw
+        // RuntimeException (observed as HTTP 500 on the confirm endpoint)
+        HttpRequest.Builder rb;
+        try {
+            rb = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofMillis(timeoutMs))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(body.toString()));
+            if (StringUtils.hasText(provider.getApiKeyCiphertext())) {
+                rb.header("Authorization",
+                        "Bearer " + crypto.decrypt(provider.getApiKeyCiphertext()));
+            }
+        } catch (RuntimeException e) {
+            throw new ModelGatewayException(AgentErrorType.MODEL_HTTP_ERROR,
+                    "provider configuration unusable: " + e.getMessage(), e);
         }
         long start = System.currentTimeMillis();
         HttpResponse<String> response;

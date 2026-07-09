@@ -410,7 +410,9 @@ public class AgentAuditServiceImpl implements AgentAuditService {
         SafetyPolicyEngine.SafetyDecision safety = safetyEngine.reviewConfirmation(
                 adminId, "REPAIR_" + alert.getCheckName().toUpperCase(), payload,
                 RiskLevel.HIGH);
-        alert.setSafetyDecision(safety.decision() + ":" + safety.reasonCode());
+        String label = safety.decision() + ":" + safety.reasonCode();
+        // reason codes come from model output — clamp to the column width
+        alert.setSafetyDecision(label.length() <= 60 ? label : label.substring(0, 60));
         alertMapper.updateById(alert);
         if (safety.denied()) {
             throw new BusinessException(403, "error.agent.action.denied");
