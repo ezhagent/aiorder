@@ -258,6 +258,7 @@ export default {
       payNow: '今すぐ支払う',
       notNow: 'あとで',
       armedText: '{total} を支払いますか？（模擬支払い）',
+      openOrders: '注文ページで支払う',
       confirmYes: '支払いを確定',
       paid: '支払いが完了しました'
     },

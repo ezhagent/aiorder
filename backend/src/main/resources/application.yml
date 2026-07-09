@@ -55,3 +55,6 @@ mall:
     # audit & recovery agent sweep cadence
     audit-initial-delay-ms: 120000
     audit-interval-ms: 300000
+    # keyless public web search backing the web_search tool; tests may point
+    # this at the mock server (http://127.0.0.1:9001/websearch)
+    web-search-url: https://lite.duckduckgo.com/lite/

@@ -45,6 +45,10 @@
       <el-button size="small" :disabled="busy" @click="onCancel">
         {{ $t('agent.pay.notNow') }}
       </el-button>
+      <!-- escape hatch: the classic orders page can always complete payment -->
+      <el-button link type="primary" size="small" @click="$router.push('/orders')">
+        {{ $t('agent.pay.openOrders') }}
+      </el-button>
     </div>
   </el-card>
 </template>

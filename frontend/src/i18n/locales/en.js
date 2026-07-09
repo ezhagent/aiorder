@@ -258,6 +258,7 @@ export default {
       payNow: 'Pay now',
       notNow: 'Not now',
       armedText: 'Pay {total} now? This is a simulated payment.',
+      openOrders: 'Pay on the orders page instead',
       confirmYes: 'Confirm payment',
       paid: 'Payment completed'
     },

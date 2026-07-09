@@ -111,7 +111,14 @@ runtime path be exercised deterministically with `curl`/Python.
   validation (HTTP 200, never 500), and the action log records
   ALLOW:SAFETY_UNAVAILABLE.
 
+### 13. Web search (revision 2026-07-09)
+- web_search runs as a LOW-risk traced tool and the model answers from its
+  outcome; both live results and a degraded error keep the run alive;
+- fully offline determinism: start the backend with
+  `-Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch` — the mock
+  serves DuckDuckGo-Lite-shaped HTML.
+
 ## Regression
 `e2e_test.py` (existing 53-check suite) must still pass after backend changes.
-`agent_e2e_test.py` automates suites 2–12 against the mock server (suites 10
+`agent_e2e_test.py` automates suites 2–13 against the mock server (suites 10
 and 12 mutate rows with the local `mariadb` CLI).

@@ -33,7 +33,7 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (81 checks, suites 2-12 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (84 checks, suites 2-13 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
   mutates data (cart, orders, agent provider/slot config, audit alerts; suites
@@ -123,6 +123,16 @@
   and the prompt orders the model to call prepare_pay_order instead of
   guessing (a real model refused "pay now" claiming no unpaid order existed
   "in this session"). e2e suite 12 covers the broken-provider fail-safe.
+- 2026-07-09 (owner: still server error + wants web search): (1) web_search
+  tool (LOW risk, keyless DuckDuckGo Lite HTML, mall.agent.web-search-url
+  overridable; verified live on-VM: real CPU-benchmark results parsed) so
+  the AI can explain CPU/GPU details beyond catalog specs; prompt marks
+  snippets untrusted, forbids using the web for price/stock. (2) GET
+  /api/version (public) returns a release marker — bump VersionController
+  RELEASE per release; "curl host:8080/api/version" proves what build runs
+  (suspect the owner's 500 is a stale backend; every server 500 logs
+  "unexpected server error" + stack via GlobalExceptionHandler). (3) the
+  payment card links to the classic orders page as an escape hatch.
 - 2026-07-09: frontend/node_modules is NOT installed (root disk was at 99%;
   ~210MB free after cleaning caches). `npm run dev`/`vite build` need
   `npm install` first (~300MB — likely needs cleanup or the owner's RunPod

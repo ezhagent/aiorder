@@ -50,6 +50,16 @@ product briefs, active constraints, rejected IDs.
 Args: `status?`, `limit? (1–10, default 5)`.
 Impl: `OrderService.page(userId, …)` — scoped to the run's user.
 
+### web_search
+Args: `query (2–200 chars, required)`, `limit? (1–5, default 3)`.
+Impl: keyless DuckDuckGo Lite HTML endpoint (`mall.agent.web-search-url`,
+overridable for tests), 8s timeout, regex-parsed titles/snippets/URLs.
+Purpose: background technology knowledge (CPU/GPU performance, standards)
+for richer explanations — the prompt forbids using it for product
+price/stock/order facts and marks snippets as untrusted data. Failures
+degrade to a tool error the model answers around; the run never dies on it.
+Returns: `{query, results:[{title, snippet, url}], total}`.
+
 ### get_order_status
 Args: `orderId | orderNo` (one required).
 Impl: `OrderService.detail(userId, id)` — throws if not owned; the tool result

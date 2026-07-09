@@ -16,6 +16,11 @@ strings (MOCK:XXX) in the last real user message:
   MOCK:CHECKOUT prepare_checkout(from cart) -> checkout preview
   MOCK:PAY      prepare_pay_order (latest unpaid order) -> payment card
   MOCK:CTX      echoes which context fields reached the system prompt
+  MOCK:WEB      web_search("...") then echoes the tool outcome (WEB:total=N /
+                WEB:error). GET /websearch serves DuckDuckGo-Lite-shaped HTML
+                so the backend can be started with
+                -Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch
+                for a fully offline, deterministic test
   MOCK:BADARGS  search_products(maxPrice="cheap") then corrected retry
   MOCK:BADTOOL  calls misspelled tool "search_product" (repair_tool_selection)
   MOCK:BADJSON  non-JSON final answer, valid JSON only after strict reprompt
@@ -107,6 +112,22 @@ def orchestrate(marker, messages):
         fields = [f for f in ("unpaidOrders", "pendingConfirmations",
                               "recentActionOutcomes") if f in system]
         return final("CTX:" + ",".join(fields))
+    if marker == "MOCK:WEB":
+        if not has_tool_result:
+            return completion(tool_calls=[("web_search", {
+                "query": "Intel Core i7-13700H vs i5-1340P performance"})])
+        for m in reversed(messages):
+            if m.get("role") == "tool":
+                try:
+                    doc = json.loads(m.get("content") or "{}")
+                except ValueError:
+                    doc = {}
+                if "error" in doc:
+                    return final("WEB:error " + str(doc["error"])[:80])
+                return final(f"WEB:total={doc.get('total', 0)} "
+                             + "; ".join(r.get("title", "")
+                                         for r in doc.get("results", [])))
+        return final("WEB:error no tool result")
     if marker == "MOCK:BOMB":
         return completion(tool_calls=[("search_products", {"keyword": "bomb"})])
     if marker == "MOCK:TIMEOUT":
@@ -207,7 +228,29 @@ def respond(body):
     return orchestrate(marker, messages)
 
 
+SEARCH_HTML = """<html><body><table>
+<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fi7-13700h&amp;rut=x" class='result-link'>i7-13700H benchmark &amp; specs</a></td></tr>
+<tr><td class='result-snippet'>The <b>i7-13700H</b> has 14 cores and scores about 40% higher in multi-core tests.</td></tr>
+<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fi5-1340p&amp;rut=x" class='result-link'>i5-1340P review</a></td></tr>
+<tr><td class='result-snippet'>The <b>i5-1340P</b> is a 12-core efficiency-focused mobile CPU.</td></tr>
+<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fcompare&amp;rut=x" class='result-link'>Mobile CPU comparison chart</a></td></tr>
+<tr><td class='result-snippet'>Side-by-side comparison of current mobile processors.</td></tr>
+</table></body></html>"""
+
+
 class Handler(BaseHTTPRequestHandler):
+
+    def do_GET(self):
+        # DuckDuckGo-Lite-shaped page for offline web_search tests
+        if not self.path.startswith("/websearch"):
+            self.send_error(404)
+            return
+        data = SEARCH_HTML.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def do_POST(self):
         if not self.path.endswith("/chat/completions"):

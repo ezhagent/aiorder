@@ -258,6 +258,7 @@ export default {
       payNow: '立即支付',
       notNow: '暂不支付',
       armedText: '确认支付 {total}？（模拟支付）',
+      openOrders: '改到订单页支付',
       confirmYes: '确认支付',
       paid: '支付完成'
     },

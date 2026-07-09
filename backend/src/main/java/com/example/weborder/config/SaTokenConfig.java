@@ -21,6 +21,7 @@ public class SaTokenConfig implements WebMvcConfigurer {
                     .notMatch("/api/auth/login", "/api/auth/register")
                     .notMatch("/api/products", "/api/products/**")
                     .notMatch("/api/categories")
+                    .notMatch("/api/version")
                     .check(r -> StpUtil.checkLogin());
             SaRouter.match("/api/admin/**").check(r -> StpUtil.checkRole("ADMIN"));
         })).addPathPatterns("/api/**");

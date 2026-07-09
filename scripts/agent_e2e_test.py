@@ -551,7 +551,22 @@ check("s12 confirm logged as ALLOW:SAFETY_UNAVAILABLE (degraded, not blocked)",
       [(l.get("safetyDecision"), l["status"]) for l in logs])
 set_slot(admin, "SAFETY_GUARDIAN", 1)  # back to the healthy mock provider
 
-# ---------------------------------------------------------------- summary
+# --------------------------------------------------- suite 13: web search
+# deterministic when the backend runs with
+# -Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch; with the real
+# default endpoint the tool may return results or degrade — both must keep
+# the run alive and answer
+sid13 = new_session(user)
+_, ev = run_message(user, sid13, "MOCK:WEB how do these CPUs compare?")
+msg13 = ui_update(ev).get("message", "")
+check("s13 web_search runs and the model answers from its outcome",
+      "RUN_COMPLETED" in names(ev) and msg13.startswith("WEB:"), msg13)
+check("s13 web_search executed as a LOW-risk tool (traced)",
+      any(t.get("toolName") == "web_search" for t in traces(admin)),
+      [t.get("toolName") for t in traces(admin)[:6]])
+if "total=" in msg13:
+    check("s13 web results parsed (titles present)",
+          "WEB:total=0" not in msg13 and len(msg13) > 12, msg13)
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 if failed:
     print("FAILED:", *failed, sep="\n  ")
