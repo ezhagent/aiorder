@@ -162,6 +162,17 @@ check("s2 comparison has real spec rows (CPU from product_spec)",
       tables and "CPU" in tables[0].get("dimensions", [])
       and "i7" in str(tables[0].get("cells", {}).get("5", {}).get("CPU", "")),
       tables and tables[0].get("dimensions"))
+check("s2 sticky workspace: earlier grid persists next to the comparison",
+      len(components(ev, "PRODUCT_GRID")) == 1,
+      [c.get("type") for c in ui_update(ev).get("components", [])])
+_, ev = run_message(user, sid, "MOCK:CHAT thanks, just chatting")
+check("s2 sticky workspace: grid + comparison survive a chat turn",
+      components(ev, "PRODUCT_GRID") and components(ev, "COMPARISON_TABLE"),
+      [c.get("type") for c in ui_update(ev).get("components", [])])
+_, ev = run_message(user, sid, "MOCK:SHIFT let's talk about something else")
+check("s2 intentShift clears the sticky workspace",
+      not components(ev, "PRODUCT_GRID") and not components(ev, "COMPARISON_TABLE"),
+      [c.get("type") for c in ui_update(ev).get("components", [])])
 
 sid2 = new_session(user)
 _, ev = run_message(user, sid2, "MOCK:CHAT hello")

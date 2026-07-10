@@ -33,7 +33,7 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (94 checks, suites 2-14 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (97 checks, suites 2-14 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
   mutates data (cart, orders, agent provider/slot config, audit alerts; suites
@@ -176,6 +176,18 @@
   consumed so a bad choice never burns the card). Flow mirrors add-to-cart:
   checkbox items + address select + two-step confirm, then the payment card
   chains. /api/version → 2026-07-10.7-checkout-address.
+- 2026-07-10 (owner UX): (1) payment card "Pay now" = cancel the chat token,
+  settle the card as "redirected" and open /orders where the classic pay
+  dialog completes payment (the in-chat PAY_ORDER confirm API still exists
+  and is e2e-tested, the UI just no longer uses it); the extra
+  pay-on-orders-page link was removed. (2) STICKY WORKSPACE with toggle
+  semantics: AgentOrchestrator.mergeWorkspace keeps the last PRODUCT_GRID
+  and COMPARISON_TABLE in lastUiPlan until the model plans a NEW component
+  of the same type or sets intentShift=true (which clears them) — the model
+  is told not to re-emit components every turn, and asking for a comparison
+  no longer makes the product grid vanish. SOURCE_LIST / SUGGESTED_QUESTIONS
+  stay per-turn. /api/version → 2026-07-10.8-sticky-workspace (reseed or
+  prompt-edit needed: the orchestrator prompt gained the sticky paragraph).
 - Gotcha: killing the backend with pgrep/pkill -f from this harness matches the
   wrapper shell's own command line — use bracketed patterns (e.g.
   "spring-boo[t]:run") and keep kill and start in SEPARATE Bash calls.

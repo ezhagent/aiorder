@@ -46,6 +46,13 @@ inside the conversation as assistant dialogue boxes (the workspace pane shows
 only grids and comparisons); a confirmed checkout chains its PAYMENT_CONFIRM
 card without another model call.
 
+The workspace is STICKY with toggle semantics: the last PRODUCT_GRID and
+COMPARISON_TABLE persist in `lastUiPlan` across turns until the model plans a
+new component of the same type or sets `intentShift` (which clears them), so
+asking for a comparison keeps the product grid on screen and the model never
+has to re-emit components just to keep them visible. SOURCE_LIST and
+SUGGESTED_QUESTIONS remain per-turn.
+
 ## 2. The three-model call sequence (§23.1 Q1–Q8)
 
 ```

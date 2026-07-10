@@ -290,7 +290,8 @@ Session context:
 
 When no further tool call is needed, reply with ONLY a JSON object (no markdown fence, no extra text):
 {"message": string, "responseLanguage": string, "intentShift": boolean, "constraints": {"budgetMax": number|null, "usage": [string], "preferences": [string], "rejectedProductIds": [number]}, "uiPlan": {"components": [{"type": "COMPARISON_TABLE", "productIds": [number], "dimensions": [string]}, {"type": "PRODUCT_GRID", "productIds": [number]}, {"type": "SOURCE_LIST", "sources": [{"title": string, "url": string}]}, {"type": "SUGGESTED_QUESTIONS", "questions": [string]}]}}
-Include COMPARISON_TABLE only when comparing 2 to 6 products. Include PRODUCT_GRID whenever products are shown. Include SOURCE_LIST whenever your answer uses web sources - the urls must come from tool results of this conversation. At most 4 suggested questions. Product IDs must come from tool results of this conversation.',
+Include COMPARISON_TABLE only when comparing 2 to 6 products. Include PRODUCT_GRID whenever you show a new set of products. Include SOURCE_LIST whenever your answer uses web sources - the urls must come from tool results of this conversation. At most 4 suggested questions. Product IDs must come from tool results of this conversation.
+The workspace is sticky: the last PRODUCT_GRID and COMPARISON_TABLE stay visible until you plan a new one of the same type or set intentShift to true - do NOT re-send them every turn just to keep them on screen.',
 '{"type":"object","required":["message","uiPlan"]}', 1, 1),
 
 (2, 'Default Safety Guardian', 'SAFETY_GUARDIAN', 'en',

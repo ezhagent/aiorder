@@ -14,11 +14,14 @@
     </div>
 
     <div v-if="component.settled" class="action-settled">
-      <el-tag :type="component.settled === 'confirmed' ? 'success' : 'info'">
-        {{ $t(component.settled === 'confirmed' ? 'agent.pay.paid' : 'agent.action.cancelled') }}
+      <el-tag
+        :type="component.settled === 'confirmed' ? 'success'
+          : component.settled === 'redirected' ? 'warning' : 'info'"
+      >
+        {{ settledLabel }}
       </el-tag>
       <el-button
-        v-if="component.settled === 'confirmed'"
+        v-if="component.settled !== 'cancelled'"
         link
         type="primary"
         @click="$router.push('/orders')"
@@ -26,55 +29,50 @@
         {{ $t('agent.checkout.viewOrders') }}
       </el-button>
     </div>
-    <!-- HIGH risk: inline two-step confirmation, no modal -->
-    <div v-else-if="armed" class="pay-armed">
-      <span>{{ $t('agent.pay.armedText', { total: formatPrice(component.totalAmount) }) }}</span>
-      <div class="action-buttons">
-        <el-button type="danger" size="small" :loading="busy" @click="onConfirm">
-          {{ $t('agent.pay.confirmYes') }}
-        </el-button>
-        <el-button size="small" :disabled="busy" @click="armed = false">
-          {{ $t('agent.action.back') }}
-        </el-button>
-      </div>
-    </div>
+    <!-- Pay now = continue on the orders page, where payment completes -->
     <div v-else class="action-buttons">
-      <el-button type="danger" size="small" @click="armed = true">
+      <el-button type="danger" size="small" :loading="busy" @click="onPayNow">
         {{ $t('agent.pay.payNow') }}
       </el-button>
       <el-button size="small" :disabled="busy" @click="onCancel">
         {{ $t('agent.pay.notNow') }}
-      </el-button>
-      <!-- escape hatch: the classic orders page can always complete payment -->
-      <el-button link type="primary" size="small" @click="$router.push('/orders')">
-        {{ $t('agent.pay.openOrders') }}
       </el-button>
     </div>
   </el-card>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { formatPrice } from '../../utils/format'
 import { useAgentStore } from '../../stores/agent'
 
 const props = defineProps({ component: { type: Object, required: true } })
 const { t } = useI18n()
+const router = useRouter()
 const agent = useAgentStore()
 const busy = ref(false)
-const armed = ref(false)
 
-async function onConfirm() {
+const settledLabel = computed(() => ({
+  confirmed: t('agent.pay.paid'),
+  redirected: t('agent.pay.redirected'),
+  cancelled: t('agent.action.cancelled')
+})[props.component.settled] || props.component.settled)
+
+// the chat token is released so the card settles; the classic orders page
+// handles the actual (simulated) payment with its own confirmation
+async function onPayNow() {
   busy.value = true
   try {
-    await agent.confirm(props.component.token)
-    ElMessage.success(t('agent.pay.paid'))
+    await agent.cancel(props.component.token)
+  } catch {
+    /* token may already be gone — the orders page works regardless */
   } finally {
     busy.value = false
-    armed.value = false
   }
+  agent.settleAction(props.component.token, 'redirected')
+  router.push('/orders')
 }
 
 async function onCancel() {
@@ -108,13 +106,6 @@ async function onCancel() {
 }
 .pay-total {
   font-weight: 600;
-}
-.pay-armed {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: 13px;
-  color: #c45656;
 }
 .action-settled {
   display: flex;

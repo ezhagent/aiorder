@@ -203,7 +203,7 @@ export default {
     starter4: '最近の注文を見せて',
     classicBrowse: '従来の一覧で見る場合は商品カタログへ →',
     newChat: '新しいチャット',
-    workspaceEmpty: '商品・比較表・注文プレビューがここに表示されます。',
+    workspaceEmpty: '商品と比較表がここに表示され、会話が新しい内容に移るまで保持されます。',
     addToAgent: 'AIに追加',
     addedToAgent: 'AIアシスタントのコンテキストに追加しました',
     status: {
@@ -257,9 +257,7 @@ export default {
       total: '合計：',
       payNow: '今すぐ支払う',
       notNow: 'あとで',
-      armedText: '{total} を支払いますか？（模擬支払い）',
-      openOrders: '注文ページで支払う',
-      confirmYes: '支払いを確定',
+      redirected: '注文ページで支払いへ',
       paid: '支払いが完了しました'
     },
     sources: {

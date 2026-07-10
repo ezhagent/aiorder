@@ -194,7 +194,8 @@ public class AgentOrchestrator {
         String message = parsed.path("message").asText(msg("agent.fallback.message", run));
 
         // merge model-declared constraints/rejections into the pack
-        if (parsed.path("intentShift").asBoolean(false)) {
+        boolean intentShift = parsed.path("intentShift").asBoolean(false);
+        if (intentShift) {
             pack.setCandidateProductIds(new ArrayList<>());
             pack.setActiveConstraints(new LinkedHashMap<>());
         }
@@ -213,8 +214,11 @@ public class AgentOrchestrator {
 
         Set<Long> allowed = new HashSet<>(seenIds);
         allowed.addAll(pack.getPinnedProductIds());
-        JsonNode uiPlan = parsed.path("uiPlan");
-        ArrayNode components = uiAssembler.hydrate(uiPlan, allowed, seenUrls,
+        // sticky workspace ("toggle" semantics): grid and comparison persist
+        // until the model plans a replacement or signals intentShift
+        ObjectNode workspacePlan = mergeWorkspace(pack.getLastUiPlan(),
+                parsed.path("uiPlan"), intentShift);
+        ArrayNode components = uiAssembler.hydrate(workspacePlan, allowed, seenUrls,
                 run.getActionResults(), ctx);
 
         // pending confirmations: a fresh proposal supersedes (cancels) older
@@ -254,7 +258,7 @@ public class AgentOrchestrator {
         if (!displayed.isEmpty()) {
             pack.setCandidateProductIds(displayed);
         }
-        pack.setLastUiPlan(uiPlan.isObject() ? uiPlan : null);
+        pack.setLastUiPlan(workspacePlan.path("components").isEmpty() ? null : workspacePlan);
         pack.setPendingActions(pendingComponents);
         pack.setResponseLanguage(parsed.path("responseLanguage")
                 .asText(run.getResponseLanguage()));
@@ -661,6 +665,42 @@ public class AgentOrchestrator {
         if (result.hasNonNull("id")) {
             seenIds.add(result.get("id").asLong());
         }
+    }
+
+    /**
+     * Sticky workspace merge: PRODUCT_GRID and COMPARISON_TABLE persist across
+     * turns until the model plans a new component of that type or signals
+     * intentShift — the display only changes when explicitly "toggled", so the
+     * model need not re-emit the grid every round. Per-turn components
+     * (SOURCE_LIST, SUGGESTED_QUESTIONS) always come from the new plan only.
+     */
+    private ObjectNode mergeWorkspace(JsonNode oldPlan, JsonNode newPlan,
+                                      boolean intentShift) {
+        Map<String, JsonNode> sticky = new LinkedHashMap<>();
+        if (!intentShift && oldPlan != null) {
+            for (JsonNode component : oldPlan.path("components")) {
+                String type = component.path("type").asText("");
+                if ("PRODUCT_GRID".equals(type) || "COMPARISON_TABLE".equals(type)) {
+                    sticky.put(type, component);
+                }
+            }
+        }
+        List<JsonNode> perTurn = new ArrayList<>();
+        if (newPlan != null) {
+            for (JsonNode component : newPlan.path("components")) {
+                String type = component.path("type").asText("");
+                if ("PRODUCT_GRID".equals(type) || "COMPARISON_TABLE".equals(type)) {
+                    sticky.put(type, component);
+                } else {
+                    perTurn.add(component);
+                }
+            }
+        }
+        ObjectNode merged = mapper.createObjectNode();
+        ArrayNode comps = merged.putArray("components");
+        sticky.values().forEach(comps::add);
+        perTurn.forEach(comps::add);
+        return merged;
     }
 
     /**

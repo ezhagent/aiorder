@@ -7,6 +7,7 @@ strings (MOCK:XXX) in the last real user message:
 
   (none)        search_products -> final PRODUCT_GRID from tool-result ids
   MOCK:CHAT     direct answer, no tools
+  MOCK:SHIFT    direct answer with intentShift=true (clears the workspace)
   MOCK:COMPARE  compare_products(5,6,21) -> COMPARISON_TABLE (spec rows)
   MOCK:CART     prepare_add_to_cart(productId=3) -> confirm card
   MOCK:CARTMULTI prepare_add_to_cart(items 3,7,8) -> checkbox confirm card
@@ -65,8 +66,10 @@ def completion(content=None, tool_calls=None):
                          "message": msg}]}
 
 
-def final(message, components=None):
+def final(message, components=None, intent_shift=False):
     doc = {"message": message}
+    if intent_shift:
+        doc["intentShift"] = True
     if components:
         doc["uiPlan"] = {"components": components}
     return completion(content=json.dumps(doc))
@@ -112,6 +115,8 @@ def orchestrate(marker, messages):
 
     if marker == "MOCK:CHAT":
         return final("Hello! Ask me about products, orders or checkout.")
+    if marker == "MOCK:SHIFT":
+        return final("Okay, switching to a new topic.", [SUGGEST], intent_shift=True)
     if marker == "MOCK:CTX":
         system = messages[0].get("content", "") if messages else ""
         fields = [f for f in ("unpaidOrders", "pendingConfirmations",

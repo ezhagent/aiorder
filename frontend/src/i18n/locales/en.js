@@ -203,7 +203,7 @@ export default {
     starter4: 'Show my recent orders',
     classicBrowse: 'Prefer classic browsing? Open the product catalog →',
     newChat: 'New chat',
-    workspaceEmpty: 'Products, comparisons and order previews will appear here.',
+    workspaceEmpty: 'Products and comparisons will appear here and stay until the conversation moves on.',
     addToAgent: 'Add to AI',
     addedToAgent: 'Added to the AI assistant context',
     status: {
@@ -257,9 +257,7 @@ export default {
       total: 'Total:',
       payNow: 'Pay now',
       notNow: 'Not now',
-      armedText: 'Pay {total} now? This is a simulated payment.',
-      openOrders: 'Pay on the orders page instead',
-      confirmYes: 'Confirm payment',
+      redirected: 'Continuing on the orders page',
       paid: 'Payment completed'
     },
     sources: {

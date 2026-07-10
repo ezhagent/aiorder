@@ -203,7 +203,7 @@ export default {
     starter4: '看看我最近的订单',
     classicBrowse: '想传统浏览？打开商品目录 →',
     newChat: '新对话',
-    workspaceEmpty: '商品、对比表和订单预览会显示在这里。',
+    workspaceEmpty: '商品和对比表会显示在这里，并保留到对话转向新的内容。',
     addToAgent: '加入 AI',
     addedToAgent: '已加入 AI 助手上下文',
     status: {
@@ -257,9 +257,7 @@ export default {
       total: '合计：',
       payNow: '立即支付',
       notNow: '暂不支付',
-      armedText: '确认支付 {total}？（模拟支付）',
-      openOrders: '改到订单页支付',
-      confirmYes: '确认支付',
+      redirected: '前往订单页支付',
       paid: '支付完成'
     },
     sources: {
