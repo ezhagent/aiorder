@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class VersionController {
 
-    public static final String RELEASE = "2026-07-10.6-review-researcher";
+    public static final String RELEASE = "2026-07-10.7-checkout-address";
 
     @GetMapping("/api/version")
     public Result<Map<String, String>> version() {

@@ -408,6 +408,26 @@ check("s9 order contains only the selected line",
       and [i["productId"] for i in order9.get("items", [])] == [13]
       and float(order9.get("totalAmount", 0)) == 236.0, (r["code"], order9))
 
+# address selection on the checkout card ('user' has 2 addresses; Bob owns #3)
+call("POST", "/api/cart", user, {"productId": 20, "quantity": 1})
+sid9e = new_session(user)
+_, ev = run_message(user, sid9e, "MOCK:CHECKOUT the pens")
+preview = components(ev, "CHECKOUT_PREVIEW")[0]
+check("s9 checkout card offers the user's addresses (default first)",
+      len(preview.get("addresses", [])) == 2
+      and preview["addresses"][0].get("isDefault") is True,
+      preview.get("addresses"))
+tok9e = preview["token"]
+r = call("POST", f"/api/agent/actions/{tok9e}/confirm", user,
+         {"selectedProductIds": [20], "addressId": 3})
+check("s9 another user's address rejected, token kept", r["code"] != 200, r)
+r = call("POST", f"/api/agent/actions/{tok9e}/confirm", user,
+         {"selectedProductIds": [20], "addressId": 2})
+order9e = (r.get("data") or {}).get("order", {})
+check("s9 order ships to the address chosen on the card",
+      r["code"] == 200 and "Guangzhou" in order9e.get("receiverAddress", ""),
+      (r["code"], order9e.get("receiverAddress")))
+
 # ---------------------------------------------------------------- suite 10: audit & recovery agent
 run0 = call("POST", "/api/admin/agent/audit/run-now", admin)["data"]
 check("s10 manual sweep runs all checks", run0.get("checksRun", 0) >= 5, run0)

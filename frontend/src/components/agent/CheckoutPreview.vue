@@ -39,10 +39,31 @@
       </el-button>
     </template>
     <template v-else>
+      <!-- address selection happens right on the confirmation card -->
       <div class="checkout-address">
         <el-icon><Location /></el-icon>
-        {{ component.address?.receiver }} · {{ component.address?.phone }} ·
-        {{ component.address?.fullAddress }}
+        <template v-if="!component.settled && (component.addresses?.length || 0) > 1">
+          <el-select v-model="chosenAddressId" size="small" class="address-select">
+            <el-option
+              v-for="a in component.addresses"
+              :key="a.addressId"
+              :value="a.addressId"
+              :label="`${a.receiver} · ${a.fullAddress}`"
+            >
+              <span>{{ a.receiver }} · {{ a.phone }} · {{ a.fullAddress }}</span>
+              <el-tag v-if="a.isDefault" size="small" class="default-tag">
+                {{ $t('checkout.default') }}
+              </el-tag>
+            </el-option>
+          </el-select>
+          <el-button link type="primary" size="small" @click="$router.push('/addresses')">
+            {{ $t('checkout.manageAddresses') }}
+          </el-button>
+        </template>
+        <template v-else>
+          {{ chosenAddress?.receiver }} · {{ chosenAddress?.phone }} ·
+          {{ chosenAddress?.fullAddress }}
+        </template>
       </div>
       <div v-if="component.settled" class="action-settled">
         <el-tag :type="component.settled === 'confirmed' ? 'success' : 'info'">
@@ -103,6 +124,12 @@ watch(
   { immediate: true }
 )
 
+const chosenAddressId = ref(props.component.address?.addressId ?? null)
+const chosenAddress = computed(() =>
+  (props.component.addresses || []).find((a) => a.addressId === chosenAddressId.value) ||
+  props.component.address
+)
+
 function toggle(id, checked) {
   picked.value = checked ? [...picked.value, id] : picked.value.filter((p) => p !== id)
 }
@@ -113,11 +140,12 @@ const selectedTotal = computed(() =>
     .reduce((sum, i) => sum + Number(i.subtotal || 0), 0)
 )
 
-// The backend re-computes the total from DB prices for the selected items.
+// The backend re-computes the total from DB prices for the selected items
+// and re-validates that the chosen address belongs to this user.
 async function onConfirm() {
   busy.value = true
   try {
-    await agent.confirm(props.component.token, picked.value)
+    await agent.confirm(props.component.token, picked.value, chosenAddressId.value)
     ElMessage.success(t('agent.checkout.placed'))
   } finally {
     busy.value = false
@@ -157,10 +185,18 @@ async function onCancel() {
 .checkout-address {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   font-size: 13px;
   color: #606266;
   margin-bottom: 10px;
+}
+.address-select {
+  flex: 1;
+  min-width: 220px;
+}
+.default-tag {
+  margin-left: 8px;
 }
 .address-btn {
   margin-top: 8px;

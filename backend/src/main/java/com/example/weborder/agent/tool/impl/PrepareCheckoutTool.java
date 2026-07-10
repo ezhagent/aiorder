@@ -136,6 +136,22 @@ public class PrepareCheckoutTool implements AgentTool {
         addr.put("phone", address.getPhone());
         addr.put("fullAddress", address.getProvince() + " " + address.getCity() + " "
                 + address.getDistrict() + " " + address.getDetailAddress());
+        // all of the user's addresses so the confirm card can offer a choice
+        // (confirm accepts an addressId override; ownership re-checked there)
+        ArrayNode addressArr = result.putArray("addresses");
+        for (Address a : addressMapper.selectList(new LambdaQueryWrapper<Address>()
+                .eq(Address::getUserId, ctx.getUserId())
+                .orderByDesc(Address::getIsDefault)
+                .orderByAsc(Address::getId)
+                .last("LIMIT 6"))) {
+            ObjectNode entry = addressArr.addObject();
+            entry.put("addressId", a.getId());
+            entry.put("receiver", a.getReceiver());
+            entry.put("phone", a.getPhone());
+            entry.put("fullAddress", a.getProvince() + " " + a.getCity() + " "
+                    + a.getDistrict() + " " + a.getDetailAddress());
+            entry.put("isDefault", Integer.valueOf(1).equals(a.getIsDefault()));
+        }
 
         ObjectNode payload = support.getMapper().createObjectNode();
         payload.put("fromCart", fromCart);

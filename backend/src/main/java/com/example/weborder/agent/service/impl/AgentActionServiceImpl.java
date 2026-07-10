@@ -39,12 +39,14 @@ public class AgentActionServiceImpl implements AgentActionService {
     private final AgentActionExecutor executor;
     private final AgentActionLogMapper actionLogMapper;
     private final AgentSessionService sessionService;
+    private final com.example.weborder.mapper.AddressMapper addressMapper;
     private final ObjectMapper mapper;
 
     @Override
-    public Map<String, Object> confirm(Long userId, String token, List<Long> selectedProductIds) {
-        // validate WITHOUT consuming: an invalid selection or a safety DENY
-        // must keep the card alive so the user can adjust and confirm again
+    public Map<String, Object> confirm(Long userId, String token, List<Long> selectedProductIds,
+                                       Long addressId) {
+        // validate WITHOUT consuming: an invalid selection, a bad address or a
+        // safety DENY must keep the card alive so the user can adjust and retry
         ActionTokenService.PendingAction pending = actionTokens.peek(token, userId);
         ObjectNode payload;
         try {
@@ -53,6 +55,10 @@ public class AgentActionServiceImpl implements AgentActionService {
             throw new BusinessException("error.agent.action.notfound");
         }
         List<JsonNode> items = selectItems(payload, selectedProductIds);
+        if (addressId != null && "CREATE_ORDER".equals(pending.action())) {
+            requireOwnAddress(userId, addressId);
+            payload.put("addressId", addressId); // the user's choice on the card
+        }
         RiskLevel risk = "ADD_TO_CART".equals(pending.action())
                 ? RiskLevel.MEDIUM : RiskLevel.HIGH;
 
@@ -105,6 +111,14 @@ public class AgentActionServiceImpl implements AgentActionService {
             }
         }
         return result;
+    }
+
+    /** the card's address choice must be the user's own (no existence leak) */
+    private void requireOwnAddress(Long userId, Long addressId) {
+        com.example.weborder.entity.Address address = addressMapper.selectById(addressId);
+        if (address == null || !address.getUserId().equals(userId)) {
+            throw new BusinessException("error.address.notfound");
+        }
     }
 
     /** e.g. "ALLOW:MOCK_CONFIRM_OK" — decision plus reason for the audit trail */

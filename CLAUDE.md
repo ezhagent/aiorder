@@ -33,7 +33,7 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (91 checks, suites 2-14 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (94 checks, suites 2-14 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
   mutates data (cart, orders, agent provider/slot config, audit alerts; suites
@@ -170,6 +170,12 @@
   undecryptable API key (mask() decrypts) — e.g. after AGENT_MASTER_KEY
   changes; now shows "!! key unreadable - re-enter it !!" instead. This was
   probably part of the owner's breakage.
+- 2026-07-10 (owner UX request): the checkout confirmation card now includes
+  ADDRESS SELECTION (CHECKOUT_PREVIEW carries addresses[], default first;
+  confirm accepts {addressId} — ownership checked BEFORE the token is
+  consumed so a bad choice never burns the card). Flow mirrors add-to-cart:
+  checkbox items + address select + two-step confirm, then the payment card
+  chains. /api/version → 2026-07-10.7-checkout-address.
 - Gotcha: killing the backend with pgrep/pkill -f from this harness matches the
   wrapper shell's own command line — use bracketed patterns (e.g.
   "spring-boo[t]:run") and keep kill and start in SEPARATE Bash calls.

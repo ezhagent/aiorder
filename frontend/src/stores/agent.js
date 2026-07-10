@@ -181,8 +181,8 @@ export const useAgentStore = defineStore('agent', {
       )
     },
 
-    async confirm(token, selectedProductIds) {
-      const result = await confirmAction(token, selectedProductIds)
+    async confirm(token, selectedProductIds, addressId) {
+      const result = await confirmAction(token, selectedProductIds, addressId)
       this.settleAction(token, 'confirmed')
       // a confirmed checkout chains a payment card: new AI dialogue box
       if (result?.followUp) {

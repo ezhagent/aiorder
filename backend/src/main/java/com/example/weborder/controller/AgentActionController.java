@@ -23,16 +23,20 @@ public class AgentActionController {
 
     private final AgentActionService actionService;
 
-    /** body optional: {"selectedProductIds":[…]} narrows the prepared items */
+    /**
+     * body optional: {"selectedProductIds":[…]} narrows the prepared items,
+     * {"addressId": …} picks the shipping address on a checkout card
+     */
     @PostMapping("/{token}/confirm")
     public Result<Map<String, Object>> confirm(@PathVariable String token,
                                                @RequestBody(required = false)
                                                ConfirmBody body) {
         return Result.success(actionService.confirm(StpUtil.getLoginIdAsLong(), token,
-                body == null ? null : body.selectedProductIds()));
+                body == null ? null : body.selectedProductIds(),
+                body == null ? null : body.addressId()));
     }
 
-    public record ConfirmBody(java.util.List<Long> selectedProductIds) {
+    public record ConfirmBody(java.util.List<Long> selectedProductIds, Long addressId) {
     }
 
     @PostMapping("/{token}/cancel")

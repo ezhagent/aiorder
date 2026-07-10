@@ -99,9 +99,10 @@ items:[{…brief, quantity, selected:true}]}`.
 Args: `items?[{productId,quantity}]` — omitted = selected cart items.
 Validates each product, re-reads price/stock, loads default address, computes
 total server-side, mints token. Lines are checkbox-selectable like
-ACTION_CONFIRM items.
+ACTION_CONFIRM items, and the card carries ALL of the user's addresses
+(default first) so shipping can be chosen right on the confirmation screen.
 Returns: `{type:CHECKOUT_PREVIEW, action:CREATE_ORDER, token, items:[…],
-totalAmount, address}`.
+totalAmount, address, addresses:[…]}`.
 
 ### prepare_pay_order  (HIGH)
 Args: `orderId?` — omitted = the user's most recent PENDING_PAYMENT order.
@@ -113,13 +114,16 @@ totalAmount}`.
 ## Confirm execution (outside the model loop)
 
 `POST /api/agent/actions/{token}/confirm` — body optional
-`{selectedProductIds:[…]}`, the products the user left ticked. Selection can
+`{selectedProductIds:[…], addressId?}`: the products the user left ticked and
+(checkout only) the shipping address chosen on the card. Selection can
 only **narrow** the reviewed payload (ids outside it are rejected; quantities
 cannot be changed client-side — adjusting means asking the assistant, which
-mints a superseding token). Order of operations:
+mints a superseding token); the address must belong to the confirming user
+(same not-found message for foreign ids). Order of operations:
 
 1. token validated WITHOUT consuming (exists, unexpired, owner, unused);
-2. selection filtered against the minted payload;
+2. selection filtered against the minted payload; address ownership checked
+   (a bad address keeps the card alive for another try);
 3. **second Safety review** of the final selection (`CONFIRM_ACTION` message;
    DENY → refused + DENIED `agent_action_log` row, token kept so the user can
    adjust and retry; model unavailable → proceed, deterministic checks rule);
