@@ -154,7 +154,10 @@ public class AgentSessionServiceImpl implements AgentSessionService {
             allowed.addAll(pack.getPinnedProductIds());
             AgentToolContext ctx = new AgentToolContext(userId, sessionId,
                     pack.getResponseLanguage(), pack);
-            components = uiAssembler.hydrate(pack.getLastUiPlan(), allowed, List.of(), ctx);
+            // allowedUrls null: the stored plan's sources were validated when
+            // the answer was produced
+            components = uiAssembler.hydrate(pack.getLastUiPlan(), allowed, null,
+                    List.of(), ctx);
         }
         // confirm cards still awaiting a click survive the reload too
         for (Map<String, Object> pending : pack.getPendingActions()) {

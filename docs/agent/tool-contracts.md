@@ -53,12 +53,32 @@ Impl: `OrderService.page(userId, …)` — scoped to the run's user.
 ### web_search
 Args: `query (2–200 chars, required)`, `limit? (1–5, default 3)`.
 Impl: keyless DuckDuckGo Lite HTML endpoint (`mall.agent.web-search-url`,
-overridable for tests), 8s timeout, regex-parsed titles/snippets/URLs.
+overridable for tests) with a Bing HTML fallback (redirect links decoded back
+to the original site URLs) when DDG throttles (HTTP 202) or finds nothing;
+8s timeout per engine. Every engine's output passes a content filter
+(adult/gambling blocklist) and a relevance gate (quoted phrases verbatim,
+bare tokens on word boundaries) — keyless SERPs attract SEO spam.
 Purpose: background technology knowledge (CPU/GPU performance, standards)
 for richer explanations — the prompt forbids using it for product
 price/stock/order facts and marks snippets as untrusted data. Failures
 degrade to a tool error the model answers around; the run never dies on it.
 Returns: `{query, results:[{title, snippet, url}], total}`.
+
+### research_product_reviews
+Args: `productId (required)`, `question? (≤200)`, `focus? (reviews|videos|articles)`.
+Impl: the REVIEW_RESEARCHER sub-agent (fourth model slot). Searches the web
+for the quoted product name (+ focus/question shaped queries, ≤8 deduped
+sources), then asks the researcher model to distill authentic feedback into
+`{summary, findings[{point, sentiment, sourceTitle, sourceUrl}], videos,
+confidence}`. Deterministic code drops any finding citing a URL outside the
+fetched set — the model cannot invent sources. The distill call is capped at
+20s (a slow model degrades to raw sources instead of killing the run); slot
+unconfigured/down → raw sources returned with a note. The orchestrator
+presents findings with a SOURCE_LIST component whose URLs are validated
+against this run's tool results, so every claim links back to the original
+site.
+Returns: `{product:{id,name}, sources:[…], summary?, findings?, videos?,
+confidence?, researchModelUsed}`.
 
 ### get_order_status
 Args: `orderId | orderNo` (one required).

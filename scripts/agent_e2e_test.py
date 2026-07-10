@@ -567,6 +567,40 @@ check("s13 web_search executed as a LOW-risk tool (traced)",
 if "total=" in msg13:
     check("s13 web results parsed (titles present)",
           "WEB:total=0" not in msg13 and len(msg13) > 12, msg13)
+
+# ---------------------------------------- suite 14: review researcher agent
+set_slot(admin, "REVIEW_RESEARCHER", 1)
+sid14 = new_session(user)
+_, ev = run_message(user, sid14, "MOCK:RESEARCH how is this product rated?")
+msg14 = ui_update(ev).get("message", "")
+check("s14 research tool runs and the model answers from its outcome",
+      "RUN_COMPLETED" in names(ev) and msg14.startswith("RESEARCH:"), msg14)
+if "sources=" in msg14 and "RESEARCH:sources=0" not in msg14:
+    check("s14 researcher sub-agent distilled findings, fabricated citation dropped",
+          "model=true" in msg14 and "findings=1" in msg14, msg14)
+    srcs = components(ev, "SOURCE_LIST")
+    check("s14 SOURCE_LIST rendered with links back to the source sites",
+          srcs and len(srcs[0].get("sources", [])) >= 1
+          and all(s["url"].startswith("http") for s in srcs[0]["sources"]),
+          srcs)
+    check("s14 fabricated source url filtered out of SOURCE_LIST",
+          all("evil.example" not in s["url"] for s in srcs[0]["sources"]), srcs)
+    state14 = call("GET", f"/api/agent/sessions/{sid14}/state", user)["data"]
+    check("s14 SOURCE_LIST survives a page reload",
+          any(c.get("type") == "SOURCE_LIST"
+              for c in state14.get("lastComponents", [])),
+          [c.get("type") for c in state14.get("lastComponents", [])])
+
+    # degrade: researcher slot off -> raw sources, run still answers
+    set_slot(admin, "REVIEW_RESEARCHER", 0)
+    sid14b = new_session(user)
+    _, ev = run_message(user, sid14b, "MOCK:RESEARCH rated again?")
+    msg14b = ui_update(ev).get("message", "")
+    check("s14 researcher slot off: raw sources still flow (model=false)",
+          msg14b.startswith("RESEARCH:") and "model=false" in msg14b, msg14b)
+check("s14 research tool traced",
+      any(t.get("toolName") == "research_product_reviews" for t in traces(admin)),
+      [t.get("toolName") for t in traces(admin)[:6]])
 print(f"\n{len(passed)} passed, {len(failed)} failed")
 if failed:
     print("FAILED:", *failed, sep="\n  ")

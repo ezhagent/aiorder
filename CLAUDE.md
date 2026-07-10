@@ -33,11 +33,14 @@
 - E2E API test (53 checks over the whole business workflow):
   `python3 scripts/e2e_test.py` — needs a freshly seeded DB; reseed afterwards
   because it mutates data.
-- Agent runtime e2e test (84 checks, suites 2-13 of docs/agent/agent-test-plan.md):
+- Agent runtime e2e test (91 checks, suites 2-14 of docs/agent/agent-test-plan.md):
   start `python3 scripts/mock_llm_server.py` (port 9001), then
   `python3 scripts/agent_e2e_test.py` — also needs a freshly seeded DB and
   mutates data (cart, orders, agent provider/slot config, audit alerts; suites
-  10/12 mutate rows via the local mariadb CLI); reseed afterwards.
+  10/12 mutate rows via the local mariadb CLI); reseed afterwards. Suites
+  13-14 are strict only when the backend runs with
+  `-Dspring-boot.run.jvmArguments="-Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch"`
+  (offline-deterministic search); RESTART THE MOCK after editing it.
 
 ## Decision log
 - 2026-07-07: Installed OpenJDK 17 + Maven + Git via apt (LTS versions from Debian
@@ -138,6 +141,35 @@
   `npm install` first (~300MB — likely needs cleanup or the owner's RunPod
   offer). Frontend changes were verified via node --check on script blocks +
   i18n key-parity script; backend + both e2e suites fully verified on-VM.
+- 2026-07-10 (owner: "AI unable to do normal Q&A" + wants a review-research
+  sub-agent): verified the ENTIRE flow live against the owner's real provider
+  (findcg.com/v1, gpt-5.4-mini): Q&A, search, spec+web comparison, checkbox
+  add-to-cart confirm, "pay now" → payment card → paid — all green on the
+  current build, so their symptom is a stale deployment or the gateway's
+  erratic latency (observed: 2s normally, occasionally >60s → run degrades
+  to keyword fallback = "canned" answers; raise provider timeoutMs /retry).
+  Their API key was only ever stored AES-encrypted in this VM's DB and wiped
+  by the final reseed. NOTE: gpt-5.4-mini burns ~2.6k hidden prompt tokens
+  per call on that gateway.
+- 2026-07-10: fourth sub-agent REVIEW_RESEARCHER (slot 4 + template 4 in
+  data.sql, admin UI picks it up automatically): research_product_reviews
+  (LOW) searches the web for the quoted product name, the researcher model
+  distills findings, code drops findings citing un-fetched URLs, the
+  orchestrator renders a SOURCE_LIST chat component (URLs validated against
+  the run's tool results; state-rebuild trusts stored plans). Distill call
+  capped at 20s; run wall clock now 90s. WebSearchClient: DDG Lite primary
+  (throttles with HTTP 202 after bursts!) → Bing HTML fallback (redirect
+  u=a1<base64url> decoded to original URLs) → blocklist+relevance filter
+  (quoted phrase verbatim / word-boundary tokens) because keyless SERPs
+  return SEO spam (observed: porn links for a niche quoted query — filter is
+  mandatory). Live-verified: CPU query → NanoReview/CPU Monkey sources.
+  Catalog products are fictional, so live research legitimately finds
+  nothing for most of them (books are real and work when DDG is unthrottled)
+  — the model then answers honestly from catalog data.
+- 2026-07-10: provider list endpoint 500'd when ANY provider row had an
+  undecryptable API key (mask() decrypts) — e.g. after AGENT_MASTER_KEY
+  changes; now shows "!! key unreadable - re-enter it !!" instead. This was
+  probably part of the owner's breakage.
 - Gotcha: killing the backend with pgrep/pkill -f from this harness matches the
   wrapper shell's own command line — use bracketed patterns (e.g.
   "spring-boo[t]:run") and keep kill and start in SEPARATE Bash calls.

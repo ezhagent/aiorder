@@ -251,8 +251,16 @@ public class AgentConfigServiceImpl implements AgentConfigService {
         vo.setId(provider.getId());
         vo.setProviderName(provider.getProviderName());
         vo.setBaseUrl(provider.getBaseUrl());
-        vo.setApiKeyMasked(StringUtils.hasText(provider.getApiKeyCiphertext())
-                ? crypto.mask(crypto.decrypt(provider.getApiKeyCiphertext())) : "");
+        // one undecryptable key (AGENT_MASTER_KEY changed?) must not 500 the
+        // whole provider list — surface it so the admin re-enters the key
+        String masked;
+        try {
+            masked = StringUtils.hasText(provider.getApiKeyCiphertext())
+                    ? crypto.mask(crypto.decrypt(provider.getApiKeyCiphertext())) : "";
+        } catch (Exception e) {
+            masked = "!! key unreadable - re-enter it !!";
+        }
+        vo.setApiKeyMasked(masked);
         vo.setProtocol(provider.getProtocol());
         vo.setTimeoutMs(provider.getTimeoutMs());
         vo.setEnabled(provider.getEnabled());

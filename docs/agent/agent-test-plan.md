@@ -118,7 +118,19 @@ runtime path be exercised deterministically with `curl`/Python.
   `-Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch` — the mock
   serves DuckDuckGo-Lite-shaped HTML.
 
+### 14. Review researcher sub-agent (revision 2026-07-10)
+- research_product_reviews runs as a LOW-risk traced tool; the
+  REVIEW_RESEARCHER slot distills findings and every finding citing a URL
+  outside the fetched sources is dropped (mock injects a fabricated one);
+- SOURCE_LIST hydrates only URLs from this run's tool results (fabricated
+  model URLs filtered), renders as links and survives a page reload;
+- researcher slot disabled → raw sources still flow (model=false);
+- deterministic offline via the mock /websearch endpoint (see suite 13);
+  live engines throttle/spam — covered by the client's blocklist +
+  relevance filter.
+
 ## Regression
 `e2e_test.py` (existing 53-check suite) must still pass after backend changes.
-`agent_e2e_test.py` automates suites 2–13 against the mock server (suites 10
-and 12 mutate rows with the local `mariadb` CLI).
+`agent_e2e_test.py` automates suites 2–14 against the mock server (suites 10
+and 12 mutate rows with the local `mariadb` CLI; suites 13–14 are strict when
+the backend runs with `-Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch`).

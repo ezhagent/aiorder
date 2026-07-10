@@ -27,6 +27,7 @@ Components (all plain Spring beans, no new frameworks):
 | `ToolRegistry`       | schema-validated business tools (no SQL access) |
 | `SafetyPolicyEngine` | deterministic risk table + optional Safety model |
 | `RecoveryManager`    | deterministic skills + optional Recovery model |
+| `ResearchProductReviewsTool` | the REVIEW_RESEARCHER sub-agent (fourth slot): web sources → cited findings (tool-contracts.md) |
 | `AgentOrchestrator`  | the run loop (below) |
 | `ActionTokenService` | one-time, user-bound confirm tokens |
 | `AgentActionService` | confirm/cancel of prepared actions: selection filter, confirm-time safety re-review, execution, `agent_action_log` |
@@ -98,7 +99,7 @@ Hard limits per run, enforced by counters in `AgentRun`:
 | tool executions           | 8 |
 | total model calls (A+B+C) | 10 |
 | recovery attempts         | 2 (max 1 retry per failed step) |
-| wall clock                | 60 s |
+| wall clock                | 90 s (real providers + the research sub-agent need headroom; the REVIEW_RESEARCHER distill call is additionally capped at 20 s inside its tool) |
 | context pack size         | ~6 000 tokens (chars/4 estimate) |
 
 When any budget is exhausted the run finalizes with the best available data:

@@ -6,6 +6,7 @@
       <ActionConfirm v-else-if="c.type === 'ACTION_CONFIRM'" :component="c" />
       <CheckoutPreview v-else-if="c.type === 'CHECKOUT_PREVIEW'" :component="c" />
       <PaymentConfirm v-else-if="c.type === 'PAYMENT_CONFIRM'" :component="c" />
+      <SourceList v-else-if="c.type === 'SOURCE_LIST'" :component="c" />
     </template>
   </div>
 </template>
@@ -16,6 +17,7 @@ import ComparisonTable from './ComparisonTable.vue'
 import ActionConfirm from './ActionConfirm.vue'
 import CheckoutPreview from './CheckoutPreview.vue'
 import PaymentConfirm from './PaymentConfirm.vue'
+import SourceList from './SourceList.vue'
 
 defineProps({ components: { type: Array, required: true } })
 </script>

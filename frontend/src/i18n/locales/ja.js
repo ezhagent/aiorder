@@ -262,6 +262,9 @@ export default {
       confirmYes: '支払いを確定',
       paid: '支払いが完了しました'
     },
+    sources: {
+      title: 'ウェブ上の情報源'
+    },
     context: {
       button: 'AIコンテキスト',
       title: 'アシスタントが検討中の商品',

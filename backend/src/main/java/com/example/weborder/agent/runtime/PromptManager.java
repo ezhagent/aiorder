@@ -122,6 +122,10 @@ public class PromptManager {
         if (m.matches(".*(cart|购物车|購物車|カート).*")) {
             tags.add("CART_PREPARE");
         }
+        if (m.matches(".*(review|rated|rating|reputation|feedback|worth buying"
+                + "|评价|口碑|评测|测评|レビュー|評判|クチコミ|口コミ).*")) {
+            tags.add("REVIEW_RESEARCH");
+        }
         if (tags.isEmpty()) {
             tags.add("PRODUCT_SEARCH");
         }

@@ -21,6 +21,11 @@ strings (MOCK:XXX) in the last real user message:
                 so the backend can be started with
                 -Dmall.agent.web-search-url=http://127.0.0.1:9001/websearch
                 for a fully offline, deterministic test
+  MOCK:RESEARCH research_product_reviews(productId=3) then echoes
+                "RESEARCH:sources=N;model=BOOL" and plans a SOURCE_LIST from
+                the returned source urls. The REVIEW_RESEARCHER sub-agent call
+                ("RESEARCH_TASK:") returns findings citing the first provided
+                source url (invalid-url findings are dropped by the backend)
   MOCK:BADARGS  search_products(maxPrice="cheap") then corrected retry
   MOCK:BADTOOL  calls misspelled tool "search_product" (repair_tool_selection)
   MOCK:BADJSON  non-JSON final answer, valid JSON only after strict reprompt
@@ -112,6 +117,29 @@ def orchestrate(marker, messages):
         fields = [f for f in ("unpaidOrders", "pendingConfirmations",
                               "recentActionOutcomes") if f in system]
         return final("CTX:" + ",".join(fields))
+    if marker == "MOCK:RESEARCH":
+        if not has_tool_result:
+            return completion(tool_calls=[("research_product_reviews", {
+                "productId": 3, "question": "overall rating", "focus": "reviews"})])
+        for m in reversed(messages):
+            if m.get("role") == "tool":
+                try:
+                    doc = json.loads(m.get("content") or "{}")
+                except ValueError:
+                    doc = {}
+                if "error" in doc:
+                    return final("RESEARCH:error " + str(doc["error"])[:80])
+                sources = doc.get("sources", [])
+                comps = [{"type": "SOURCE_LIST",
+                          "sources": [{"title": s.get("title", ""),
+                                       "url": s.get("url", "")}
+                                      for s in sources[:3]]
+                          + [{"title": "fabricated", "url": "https://evil.example/fake"}]},
+                         SUGGEST]
+                return final(f"RESEARCH:sources={len(sources)}"
+                             f";model={str(doc.get('researchModelUsed')).lower()}"
+                             f";findings={len(doc.get('findings', []))}", comps)
+        return final("RESEARCH:error no tool result")
     if marker == "MOCK:WEB":
         if not has_tool_result:
             return completion(tool_calls=[("web_search", {
@@ -213,6 +241,27 @@ def respond(body):
         return completion(content=json.dumps(
             {"decision": "ALLOW", "reasonCode": "MOCK_CONFIRM_OK"}))
 
+    # review researcher sub-agent
+    if last_user.startswith("RESEARCH_TASK:"):
+        try:
+            task = json.loads(last_user[len("RESEARCH_TASK:"):])
+            first = task.get("searchResults", [{}])[0]
+        except ValueError:
+            first = {}
+        return completion(content=json.dumps({
+            "summary": "Reviewers consistently praise it; minor gripes about the case.",
+            "findings": [
+                {"point": "Noise cancelling rated excellent for the price",
+                 "sentiment": "positive",
+                 "sourceTitle": first.get("title", ""),
+                 "sourceUrl": first.get("url", "")},
+                {"point": "fabricated claim with invented source",
+                 "sentiment": "positive",
+                 "sourceTitle": "fake",
+                 "sourceUrl": "https://evil.example/fake"}],
+            "videos": [],
+            "confidence": "medium"}))
+
     # recovery manager
     if last_user.startswith("FAILED_STEP:"):
         skills = re.search(r'"availableSkills"\s*:\s*\[\s*"([^"]+)"', last_user)
@@ -231,10 +280,10 @@ def respond(body):
 SEARCH_HTML = """<html><body><table>
 <tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fi7-13700h&amp;rut=x" class='result-link'>i7-13700H benchmark &amp; specs</a></td></tr>
 <tr><td class='result-snippet'>The <b>i7-13700H</b> has 14 cores and scores about 40% higher in multi-core tests.</td></tr>
+<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fpulse-earbuds&amp;rut=x" class='result-link'>Pulse Wireless Earbuds long-term review</a></td></tr>
+<tr><td class='result-snippet'>After three months the <b>Pulse Wireless Earbuds</b> still impress with their noise cancelling.</td></tr>
 <tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fi5-1340p&amp;rut=x" class='result-link'>i5-1340P review</a></td></tr>
 <tr><td class='result-snippet'>The <b>i5-1340P</b> is a 12-core efficiency-focused mobile CPU.</td></tr>
-<tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.org%2Fcompare&amp;rut=x" class='result-link'>Mobile CPU comparison chart</a></td></tr>
-<tr><td class='result-snippet'>Side-by-side comparison of current mobile processors.</td></tr>
 </table></body></html>"""
 
 

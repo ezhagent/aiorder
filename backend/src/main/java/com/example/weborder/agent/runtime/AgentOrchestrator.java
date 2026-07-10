@@ -122,6 +122,7 @@ public class AgentOrchestrator {
                 run.getResponseLanguage(), pack);
         Set<Long> seenIds = new LinkedHashSet<>(pack.getPinnedProductIds());
         seenIds.addAll(pack.getCandidateProductIds());
+        Set<String> seenUrls = new LinkedHashSet<>();
         List<ChatMessage> messages = buildMessages(run, session, pack, orch);
         List<ObjectNode> toolSchemas = toolRegistry.openAiSchemas();
 
@@ -152,7 +153,7 @@ public class AgentOrchestrator {
                             + " times in this run; use the results you already have "
                             + "or give your final answer now");
                 } else {
-                    toolResult = executeGated(run, ctx, call, seenIds);
+                    toolResult = executeGated(run, ctx, call, seenIds, seenUrls);
                 }
                 messages.add(ChatMessage.tool(call.getId(), toolResult));
             }
@@ -183,12 +184,13 @@ public class AgentOrchestrator {
             // finalize_with_partial: synthesize a response from what we have
             parsed = synthesize(run, result, seenIds);
         }
-        finalize(run, session, pack, ctx, parsed, seenIds, orch.slot().getModelName());
+        finalize(run, session, pack, ctx, parsed, seenIds, seenUrls,
+                orch.slot().getModelName());
     }
 
     private void finalize(AgentRun run, AgentSession session, ContextPack pack,
                           AgentToolContext ctx, ObjectNode parsed, Set<Long> seenIds,
-                          String modelName) {
+                          Set<String> seenUrls, String modelName) {
         String message = parsed.path("message").asText(msg("agent.fallback.message", run));
 
         // merge model-declared constraints/rejections into the pack
@@ -212,7 +214,7 @@ public class AgentOrchestrator {
         Set<Long> allowed = new HashSet<>(seenIds);
         allowed.addAll(pack.getPinnedProductIds());
         JsonNode uiPlan = parsed.path("uiPlan");
-        ArrayNode components = uiAssembler.hydrate(uiPlan, allowed,
+        ArrayNode components = uiAssembler.hydrate(uiPlan, allowed, seenUrls,
                 run.getActionResults(), ctx);
 
         // pending confirmations: a fresh proposal supersedes (cancels) older
@@ -275,7 +277,7 @@ public class AgentOrchestrator {
     // ---- gated tool execution (the ONLY execution path; see risk-policy.md) ----
 
     private String executeGated(AgentRun run, AgentToolContext ctx, ToolCallData call,
-                                Set<Long> seenIds) {
+                                Set<Long> seenIds, Set<String> seenUrls) {
         long started = System.currentTimeMillis();
         AgentTool tool = toolRegistry.find(call.getName()).orElse(null);
         int retries = 0;
@@ -364,6 +366,7 @@ public class AgentOrchestrator {
                 result = tool.execute(ctx, args);
             }
             collectResultIds(result, seenIds);
+            collectResultUrls(result, seenUrls);
             // confirm cards and previews (incl. tokenless ones like a missing
             // address) render as chat components
             String type = result.path("type").asText("");
@@ -657,6 +660,23 @@ public class AgentOrchestrator {
         }
         if (result.hasNonNull("id")) {
             seenIds.add(result.get("id").asLong());
+        }
+    }
+
+    /**
+     * web URLs that legitimately appeared in tool results this run — the only
+     * URLs a SOURCE_LIST may show (the model cannot fabricate sources)
+     */
+    private void collectResultUrls(ObjectNode result, Set<String> seenUrls) {
+        for (String field : List.of("results", "sources", "findings", "videos")) {
+            for (JsonNode node : result.path(field)) {
+                for (String urlField : List.of("url", "sourceUrl")) {
+                    String url = node.path(urlField).asText("");
+                    if (url.startsWith("http")) {
+                        seenUrls.add(url);
+                    }
+                }
+            }
         }
     }
 

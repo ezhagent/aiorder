@@ -262,6 +262,9 @@ export default {
       confirmYes: 'Confirm payment',
       paid: 'Payment completed'
     },
+    sources: {
+      title: 'Sources from the web'
+    },
     context: {
       button: 'AI context',
       title: 'Products the assistant is considering',

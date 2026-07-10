@@ -262,6 +262,9 @@ export default {
       confirmYes: '确认支付',
       paid: '支付完成'
     },
+    sources: {
+      title: '网络来源'
+    },
     context: {
       button: 'AI 上下文',
       title: '助手正在考虑的商品',

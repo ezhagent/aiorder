@@ -20,9 +20,10 @@ const STATUS_EVENTS = [
   'TOOL_EXECUTING', 'TOOL_RESULT', 'RECOVERING', 'RESPONSE_GENERATING'
 ]
 
-// confirmation cards render inside the conversation as AI dialogue boxes;
-// everything else (grids, comparisons) stays in the workspace pane
+// confirmation cards and web-source lists render inside the conversation as
+// part of the AI's dialogue; grids and comparisons stay in the workspace pane
 const ACTION_TYPES = ['ACTION_CONFIRM', 'CHECKOUT_PREVIEW', 'PAYMENT_CONFIRM']
+const CHAT_TYPES = [...ACTION_TYPES, 'SOURCE_LIST']
 
 export const useAgentStore = defineStore('agent', {
   state: () => ({
@@ -156,9 +157,9 @@ export const useAgentStore = defineStore('agent', {
     splitComponents(components) {
       return {
         suggested: components.find((c) => c.type === 'SUGGESTED_QUESTIONS')?.questions || [],
-        actions: components.filter((c) => ACTION_TYPES.includes(c.type)),
+        actions: components.filter((c) => CHAT_TYPES.includes(c.type)),
         rest: components.filter(
-          (c) => c.type !== 'SUGGESTED_QUESTIONS' && !ACTION_TYPES.includes(c.type)
+          (c) => c.type !== 'SUGGESTED_QUESTIONS' && !CHAT_TYPES.includes(c.type)
         )
       }
     },

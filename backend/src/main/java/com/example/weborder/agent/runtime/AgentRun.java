@@ -25,7 +25,9 @@ public class AgentRun {
     public static final int MAX_TOOL_CALLS = 8;
     public static final int MAX_MODEL_CALLS = 10;
     public static final int MAX_RECOVERIES = 2;
-    public static final long WALL_CLOCK_MS = 60_000;
+    // real providers + the review-research flow (searches + sub-agent call)
+    // need more headroom than the original 60s; SSE timeout is 180s
+    public static final long WALL_CLOCK_MS = 90_000;
 
     private final String runId = UUID.randomUUID().toString();
     private final Long sessionId;

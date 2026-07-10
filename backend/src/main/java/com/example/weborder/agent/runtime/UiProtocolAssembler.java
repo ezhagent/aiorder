@@ -34,9 +34,11 @@ public class UiProtocolAssembler {
 
     /**
      * @param allowedIds    product ids legitimately referenced this run
+     * @param allowedUrls   web URLs from this run's tool results; null = trust
+     *                      the plan (state rebuild of an already-validated plan)
      * @param actionResults prepare-tool results to append as confirm components
      */
-    public ArrayNode hydrate(JsonNode uiPlan, Set<Long> allowedIds,
+    public ArrayNode hydrate(JsonNode uiPlan, Set<Long> allowedIds, Set<String> allowedUrls,
                              List<JsonNode> actionResults, AgentToolContext toolContext) {
         ArrayNode components = mapper.createArrayNode();
         JsonNode planComponents = uiPlan == null ? null : uiPlan.path("components");
@@ -62,6 +64,13 @@ public class UiProtocolAssembler {
                             components.add(sanitized);
                         }
                     }
+                    case "SOURCE_LIST" -> {
+                        ObjectNode sanitized = sourceList(component.path("sources"),
+                                allowedUrls);
+                        if (sanitized != null) {
+                            components.add(sanitized);
+                        }
+                    }
                     default -> {
                         // unknown component types from the model are dropped
                     }
@@ -72,6 +81,29 @@ public class UiProtocolAssembler {
             components.add(actionResult);
         }
         return components;
+    }
+
+    /** links back to the original sites; only URLs seen in tool results pass */
+    private ObjectNode sourceList(JsonNode sources, Set<String> allowedUrls) {
+        if (sources == null || !sources.isArray()) {
+            return null;
+        }
+        ObjectNode node = mapper.createObjectNode();
+        node.put("type", "SOURCE_LIST");
+        ArrayNode out = node.putArray("sources");
+        for (JsonNode source : sources) {
+            String url = source.path("url").asText("");
+            String title = source.path("title").asText("").trim();
+            boolean allowed = url.startsWith("http")
+                    && (allowedUrls == null || allowedUrls.contains(url));
+            if (allowed && out.size() < 8) {
+                ObjectNode entry = out.addObject();
+                entry.put("title", title.isEmpty() ? url
+                        : title.substring(0, Math.min(title.length(), 120)));
+                entry.put("url", url);
+            }
+        }
+        return out.isEmpty() ? null : node;
     }
 
     public ObjectNode productGrid(List<Long> ids) {
