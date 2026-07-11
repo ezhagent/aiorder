@@ -174,6 +174,15 @@ check("s2 intentShift clears the sticky workspace",
       not components(ev, "PRODUCT_GRID") and not components(ev, "COMPARISON_TABLE"),
       [c.get("type") for c in ui_update(ev).get("components", [])])
 
+# a first-turn comparison must still show product cards (auto-derived grid)
+sid2b = new_session(user)
+_, ev = run_message(user, sid2b, "MOCK:COMPARE straight away")
+grids2b = components(ev, "PRODUCT_GRID")
+check("s2 comparison auto-carries product cards without a prior grid",
+      grids2b and components(ev, "COMPARISON_TABLE")
+      and {p["id"] for p in grids2b[0].get("products", [])} == {5, 6, 21},
+      [c.get("type") for c in ui_update(ev).get("components", [])])
+
 sid2 = new_session(user)
 _, ev = run_message(user, sid2, "MOCK:CHAT hello")
 check("s2 chit-chat: no tool events, direct answer",

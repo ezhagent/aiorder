@@ -203,6 +203,7 @@ export default {
     starter4: '看看我最近的订单',
     classicBrowse: '想传统浏览？打开商品目录 →',
     newChat: '新对话',
+    homeFeed: '热门推荐',
     workspaceEmpty: '商品和对比表会显示在这里，并保留到对话转向新的内容。',
     addToAgent: '加入 AI',
     addedToAgent: '已加入 AI 助手上下文',

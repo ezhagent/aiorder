@@ -31,6 +31,19 @@
       <router-link class="classic-link" to="/products">
         {{ $t('agent.classicBrowse') }}
       </router-link>
+
+      <!-- e-commerce style waterfall feed below the chat box -->
+      <div v-if="homeProducts.length" class="home-feed">
+        <h3 class="feed-title">{{ $t('agent.homeFeed') }}</h3>
+        <div class="waterfall">
+          <ProductCard
+            v-for="p in homeProducts"
+            :key="p.id"
+            class="waterfall-item"
+            :product="p"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- workspace: conversation + hydrated components -->
@@ -114,6 +127,8 @@ import { useI18n } from 'vue-i18n'
 import { Collection, Loading, Plus, Promotion } from '@element-plus/icons-vue'
 import AgentComponentList from '../components/agent/AgentComponentList.vue'
 import AgentContextDrawer from '../components/agent/AgentContextDrawer.vue'
+import ProductCard from '../components/ProductCard.vue'
+import { fetchProducts } from '../api/product'
 import { useAgentStore } from '../stores/agent'
 import { useAuthStore } from '../stores/auth'
 
@@ -126,6 +141,7 @@ const auth = useAuthStore()
 const draft = ref('')
 const drawerOpen = ref(false)
 const messagesEl = ref(null)
+const homeProducts = ref([])
 
 const starters = computed(() => [1, 2, 3, 4].map((i) => t(`agent.starter${i}`)))
 
@@ -159,9 +175,16 @@ watch(
   }
 )
 
-onMounted(() => {
+onMounted(async () => {
   if (auth.isLoggedIn) {
     agent.restore()
+  }
+  // best sellers feed the homepage waterfall (public endpoint)
+  try {
+    const page = await fetchProducts({ page: 1, size: 12, sort: 'sales' })
+    homeProducts.value = page.records || []
+  } catch {
+    /* feed is decorative — the chat works without it */
   }
 })
 </script>
@@ -209,6 +232,24 @@ onMounted(() => {
 }
 .classic-link:hover {
   color: #409eff;
+}
+.home-feed {
+  width: min(1100px, 94%);
+  margin-top: 36px;
+}
+.feed-title {
+  margin: 0 0 14px;
+  font-size: 17px;
+  color: #303133;
+}
+/* CSS-columns waterfall: cards flow top-to-bottom, then across */
+.waterfall {
+  columns: 4 240px;
+  column-gap: 14px;
+}
+.waterfall-item {
+  break-inside: avoid;
+  margin-bottom: 14px;
 }
 .workspace {
   display: grid;

@@ -203,6 +203,7 @@ export default {
     starter4: 'Show my recent orders',
     classicBrowse: 'Prefer classic browsing? Open the product catalog →',
     newChat: 'New chat',
+    homeFeed: 'Popular right now',
     workspaceEmpty: 'Products and comparisons will appear here and stay until the conversation moves on.',
     addToAgent: 'Add to AI',
     addedToAgent: 'Added to the AI assistant context',

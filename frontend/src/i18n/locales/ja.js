@@ -203,6 +203,7 @@ export default {
     starter4: '最近の注文を見せて',
     classicBrowse: '従来の一覧で見る場合は商品カタログへ →',
     newChat: '新しいチャット',
+    homeFeed: '人気のおすすめ',
     workspaceEmpty: '商品と比較表がここに表示され、会話が新しい内容に移るまで保持されます。',
     addToAgent: 'AIに追加',
     addedToAgent: 'AIアシスタントのコンテキストに追加しました',

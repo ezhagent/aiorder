@@ -696,9 +696,24 @@ public class AgentOrchestrator {
                 }
             }
         }
+        // a comparison must never stand alone: real models often plan only
+        // the table on a first-turn compare, leaving the workspace without
+        // product cards — derive a grid from the compared products
+        if (sticky.containsKey("COMPARISON_TABLE") && !sticky.containsKey("PRODUCT_GRID")) {
+            ObjectNode grid = mapper.createObjectNode();
+            grid.put("type", "PRODUCT_GRID");
+            grid.set("productIds",
+                    sticky.get("COMPARISON_TABLE").path("productIds").deepCopy());
+            sticky.put("PRODUCT_GRID", grid);
+        }
         ObjectNode merged = mapper.createObjectNode();
         ArrayNode comps = merged.putArray("components");
-        sticky.values().forEach(comps::add);
+        // stable display order: cards first, then the comparison
+        for (String type : List.of("PRODUCT_GRID", "COMPARISON_TABLE")) {
+            if (sticky.containsKey(type)) {
+                comps.add(sticky.get(type));
+            }
+        }
         perTurn.forEach(comps::add);
         return merged;
     }
